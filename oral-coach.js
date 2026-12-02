@@ -23,7 +23,7 @@ const OralCoach=(()=>{
   const retry=()=>{if(voiceWarmed===voice)voiceWarmed=null;};
   window.wordIsle.neuralVoiceWarm(voice).then(result=>{if(!result?.ok)retry();}).catch(retry);
  }
- function oralStop(){stopSpeak();if(voicePending){voicePending=false;voiceWarmed=null;return window.wordIsle.neuralVoiceStop().catch(()=>{});}return Promise.resolve();}
+ function oralStop(){stopSpeak();if(voicePending){voicePending=false;return window.wordIsle.neuralVoiceStop().catch(()=>{});}return Promise.resolve();}
  function speechNotice(message){
   notice=message;
   const status=document.querySelector('#view .oral-status');
@@ -58,7 +58,7 @@ const OralCoach=(()=>{
     ?'Alba 暂不可用 · 使用自然女声'
     :call?'小屿正在说话':result.engine==='pocket'?'Alba · 离线播放':'自然语音 · 离线播放';
    speechNotice(status);
-   playAudioFrom(Promise.resolve(result.audio),result.playbackRate||1,{
+   playAudioFrom(Promise.resolve(result.audioBytes||result.audio),result.playbackRate||1,{
     still:()=>token===speakToken,ended:finished,
     audio:element=>element.addEventListener('playing',()=>{
      if(call?.phase==='speaking'&&token===speakToken)markVoice(call,true);
@@ -158,8 +158,7 @@ const OralCoach=(()=>{
    if(!current())return false;
    const track=capture.getAudioTracks()[0];
    track.enabled=enabled;
-   audio=new AudioContext({sampleRate:16000});
-   if(audio.sampleRate!==16000)throw Error('当前设备不支持 16kHz 收音，请更换麦克风。');
+   try{audio=new AudioContext({sampleRate:16000});}catch(_){audio=new AudioContext();}
    await audio.audioWorklet.addModule(new URL('microphone-worklet.js',document.baseURI).href);
    if(!current())return false;
    worklet=new AudioWorkletNode(audio,'wordisle-microphone');

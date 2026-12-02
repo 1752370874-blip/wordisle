@@ -48,6 +48,7 @@ contextBridge.exposeInMainWorld('wordIsle', {
   localModelStatus: () => ipcRenderer.invoke('local:status'),
   translationStatus: () => ipcRenderer.invoke('translation:status'),
   localSource: (request) => ipcRenderer.invoke('local:source', request),
+  onAiChunk: (callback) => { const handler = (event, info) => callback(info); ipcRenderer.on('ai:chunk', handler); return () => ipcRenderer.removeListener('ai:chunk', handler); },
   warmOral: () => ipcRenderer.invoke('local:oral-warm'),
   transcribe: (input) => ipcRenderer.invoke('speech:transcribe', input),
   neuralVoiceWarm: (voice) => ipcRenderer.invoke('tts:neural-warm', voice),

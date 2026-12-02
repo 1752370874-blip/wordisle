@@ -10,22 +10,22 @@
 
 ### [⬇ 点击此处下载（官网下载区）](https://1752370874-blip.github.io/wordisle/#download)
 
-[官网](https://1752370874-blip.github.io/wordisle/) · [GitHub Releases](https://github.com/1752370874-blip/wordisle/releases/latest) · [v3.9.56 更新说明](https://github.com/1752370874-blip/wordisle/releases/tag/v3.9.56-preview)
+[官网](https://1752370874-blip.github.io/wordisle/) · [GitHub Releases](https://github.com/1752370874-blip/wordisle/releases/latest) · [v4.0.0 更新说明](https://github.com/1752370874-blip/wordisle/releases/tag/v4.0.0)
 
 </div>
 
 ---
 
-> **当前版本：v3.9.56-preview**
-> 相比 3.9.35 新增：口语对练、一句话情景练习、770,610 条扩展词条、21 组同形异音词、词库导入（XLSX / TXT / CSV / JSON）、学习记录页、新版图标与标题栏；阅读、朗读、外刊来源和本地模型均有修复与增强。
+> **当前版本：v4.0.0**
+> 全面升级 FSRS-4.5 自适应间隔重复、本地/API 流式伴学、Hy-MT2 优先翻译路由、Kokoro 热复用与零拷贝朗读、全采样率麦克风重采样、文章词汇地图词形还原、CSP/沙箱加固，并完成无损体积瘦身（安装包 450 MB，绿色版 484 MB）。
 
 ## ⬇ 下载
 
 | 文件 | 大小 | 说明 |
 | --- | --- | --- |
-| **[WordIsle-3.9.56-preview-Setup-x64.exe](https://github.com/1752370874-blip/wordisle/releases/latest/download/WordIsle-3.9.56-preview-Setup-x64.exe)** | 492 MB | **推荐**：Windows 安装包，双击按提示安装；升级 / 卸载保留本机账号与学习记录 |
-| [WordIsle-3.9.56-preview-win-x64.zip](https://github.com/1752370874-blip/wordisle/releases/latest/download/WordIsle-3.9.56-preview-win-x64.zip) | 527 MB | **绿色版**：解压后双击 `WordIsle.exe`，不写安装记录 |
-| [WordIsle-3.9.56-enhance-models.zip.001](https://github.com/1752370874-blip/wordisle/releases/latest/download/WordIsle-3.9.56-enhance-models.zip.001) / [.002](https://github.com/1752370874-blip/wordisle/releases/latest/download/WordIsle-3.9.56-enhance-models.zip.002) / [.003](https://github.com/1752370874-blip/wordisle/releases/latest/download/WordIsle-3.9.56-enhance-models.zip.003) | 3.73 GB | 可选：离线增强包（Qwen3-4B 伴学 / 对话、Hy-MT2 翻译、Whisper small、Pocket English），3 个分卷必须集齐 |
+| **[WordIsle-4.0.0-Setup-x64.exe](https://github.com/1752370874-blip/wordisle/releases/latest/download/WordIsle-4.0.0-Setup-x64.exe)** | 450 MB | **推荐**：Windows 安装包，双击按提示安装；升级自动关闭旧进程并保留本机账号与学习记录 |
+| [WordIsle-4.0.0-win-x64.zip](https://github.com/1752370874-blip/wordisle/releases/latest/download/WordIsle-4.0.0-win-x64.zip) | 484 MB | **绿色版**：解压后双击 `WordIsle.exe`，不写安装记录 |
+| [WordIsle-3.9.56-enhance-models.zip.001](https://github.com/1752370874-blip/wordisle/releases/download/v3.9.56-preview/WordIsle-3.9.56-enhance-models.zip.001) / [.002](https://github.com/1752370874-blip/wordisle/releases/download/v3.9.56-preview/WordIsle-3.9.56-enhance-models.zip.002) / [.003](https://github.com/1752370874-blip/wordisle/releases/download/v3.9.56-preview/WordIsle-3.9.56-enhance-models.zip.003) | 3.73 GB | 可选：离线增强包（Qwen3-4B 伴学 / 对话、Hy-MT2 翻译、Whisper small、Pocket English），3 个分卷必须集齐（旧版已安装无需重复下载） |
 
 **安装版**：双击安装包 → 选择安装位置（默认 `%LOCALAPPDATA%\Programs\WordIsle`）→ 打开词屿 → 注册本机账号。安装包与绿色版已内置全部词书、全文数据、断句与轻量语音 / 翻译模型，核心功能完全离线。
 
@@ -40,18 +40,14 @@
 
 ---
 
-## 本次版本：v3.9.56-preview
+## 本次版本：v4.0.0
 
-- **口语对练**：左侧「口语对练」→「开始通话」，用英语自由聊天。说完稍停自动识别，小屿用语音回复后继续听；通话中可静音、挂断，或在回复时点「我来说」接过话轮。挂断后可点最后一句旁的「纠正上一句」，修改听写并请小屿重新接话。
-- **一句话情景练习**：首页选择课堂 / 小组讨论 / 面试场景，用最近学过的词完成表达；可检查用词、听合成朗读，或请求本地 AI 解释与改写。草稿与建议随账号保存。
-- **扩展词典**：离线词条增至 770,610 条（767,532 条含中文释义），常用 65,000 条支持中文反查；record、read 等 21 组同形异音词可按词性展开英 / 美读音，42 本词书补齐英美音标。
-- **词库导入与学习记录**：词书广场可新建 / 删除个人词库；设置支持导入 XLSX、TXT、CSV 或 JSON（Excel 读取第一个工作表，至少含「单词」「释义」两列）；学习记录页提供每日报告、阶段图与薄弱词排行。
-- **阅读与朗读**：150 篇官方全文 + 52 篇原创 / 经典材料；NPR 栏目「选中后 0 篇」已修复；朗读高亮不再遮挡段首单词。
-- **界面**：程序文件、窗口、任务栏、启动页、登录页与侧栏统一为新图标；顶部标题栏融入界面，保留最小化 / 最大化 / 关闭，空白处可拖动窗口。
-- **本地模型**：随包内置 Whisper base.en、Kokoro 英 / 美音色、Opus-MT 轻量英译中、Silero VAD 与英文句界模型；生成式伴学、自由对话、增强听写使用离线增强包（Qwen3-4B、Hy-MT2、Whisper small）。
-- **检查更新**：联网增强模式下读取下载站的 `version.json`，发现新版本只提示、由用户手动下载，不自动安装。
+- **FSRS-4.5 自适应间隔重复**：为每个单词独立维护稳定性与难度，按遗忘曲线动态调度复习（最长 180 天），平滑兼容 3.9.x 历史记录。
+- **本地/API 流式伴学**：Qwen3-4B 与在线 API 均支持逐字流式响应，降低等待感；支持 `WORD_ISLE_GPU=1` 可选硬件加速。
+- **翻译与语音管线重构**：离线增强包启用时优先走 Hy-MT2-1.8B 并消除冗余重试；神经语音打断保留热 Worker 与 24 条 LRU 缓存、零拷贝 Blob WAV 播放、货币与连字符复合词规整；麦克风支持 44.1/48 kHz 自动重采样至 16 kHz。
+- **性能、安全与体积优化**：首屏脚本 `defer` 非阻塞加载、扩展词典 4 分片 LRU 回收、文章词汇地图词形还原、主界面严格 CSP 与 `sandbox: true`、日志轮转与崩溃重载；无损瘦身约 69 MB（安装包 450 MB，绿色版 484 MB）。
 
-完整说明见 [docs/使用说明-3.9.56.md](docs/使用说明-3.9.56.md)。
+完整说明见 [docs/使用说明-4.0.0.md](docs/使用说明-4.0.0.md)。
 
 ---
 

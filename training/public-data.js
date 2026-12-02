@@ -2,6 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const zlib = require('node:zlib');
 const CORPUS = {
   name: 'UD English EWT', version: 'r2.18', license: 'CC BY-SA 4.0',
   url: 'https://github.com/UniversalDependencies/UD_English-EWT/tree/r2.18',
@@ -21,6 +22,11 @@ async function downloadCorpus(cache, progress = () => {}) {
     if (fs.existsSync(file) && gitHash(fs.readFileSync(file)) === item.sha1) { progress({ stage: 'download', file: item.name, cached: true }); continue; }
     const bundled = path.join(__dirname, 'data', item.name);
     if (fs.existsSync(bundled) && gitHash(fs.readFileSync(bundled)) === item.sha1) { fs.copyFileSync(bundled, file); progress({ stage: 'download', file: item.name, cached: true }); continue; }
+    const bundledGz = bundled + '.gz';
+    if (fs.existsSync(bundledGz)) {
+      const inflated = zlib.gunzipSync(fs.readFileSync(bundledGz));
+      if (gitHash(inflated) === item.sha1) { fs.writeFileSync(file, inflated); progress({ stage: 'download', file: item.name, cached: true }); continue; }
+    }
     const partDir = path.join(cache, 'parts', item.name); fs.mkdirSync(partDir, { recursive: true });
     const block = 128 * 1024, count = Math.ceil(item.size / block), chunks = Array(count); let next = 0, done = 0;
     const worker = async () => {

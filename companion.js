@@ -102,7 +102,7 @@ function sourceCompanionHtml() {
   const scope = parts.length > 1 ? '<label class="source-mode-label">参考范围<select id="sourceAiScope"' + disabled + '><option value="auto">自动选段 · 可手动改选</option>' + parts.slice(0, 80).map(function (part, i) { return '<option value="' + i + '"' + (String(i) === sourceDraft.aiScope ? ' selected' : '') + '>第 ' + (i + 1) + ' 段 · ' + esc(part.slice(0, 44)) + '</option>'; }).join('') + '</select></label>' : '';
   return '<section id="sourceCompanionPanel" class="panel source-panel"><h3>一起读懂这份资料</h3><label class="source-mode-label">伴学方式<select id="sourceCompanionMode"' + disabled + '><option value="model"' + (sourceDraft.aiMode !== 'api' ? ' selected' : '') + '>本地 AI · 离线伴学</option><option value="api"' + (sourceDraft.aiMode === 'api' ? ' selected' : '') + '>AI API · 自选服务</option></select></label><p class="muted">' + (sourceDraft.aiMode === 'api' ? '使用下方配置的服务，发送前会确认。' : '放入离线增强包后，由 Qwen3 4B 在本机处理资料。') + '可以提问、解释难句或出题自测。长文会选取部分原文；请核对参考范围。</p>' + scope +
     '<label>想问什么？<textarea id="sourceQuestion" maxlength="500" rows="2" placeholder="例如：作者为什么认为间隔练习有效？"' + disabled + '>' + esc(sourceDraft.aiQuestion) + '</textarea></label><div class="btn-row"><button class="btn primary" data-source-action="ask"' + disabled + '>提问</button><button class="btn" data-source-action="explain"' + disabled + '>解释难句</button><button class="btn" data-source-action="quiz"' + disabled + '>出题自测</button></div>' +
-    (sourceDraft.aiBusy ? '<p class="muted" role="status">正在生成回答…本地模型首次使用需要加载，请稍候。</p>' : '') + (sourceDraft.aiError ? '<p class="source-translation-error" role="status">' + esc(sourceDraft.aiError) + '</p>' : '') + turns +
+    (sourceDraft.aiBusy ? '<p class="muted" role="status">正在生成回答…本地模型首次使用需要加载，请稍候。</p><div id="sourceStreamPreview" class="source-companion-answer" aria-live="polite">' + esc(sourceDraft.aiStream || '') + '</div>' : '') + (sourceDraft.aiError ? '<p class="source-translation-error" role="status">' + esc(sourceDraft.aiError) + '</p>' : '') + turns +
     (turns ? '<button class="btn small" data-source-action="answer-note"' + disabled + '>将最新回答放入批注</button>' : '') +
     '<details class="source-context"><summary>我的学习批注' + (sourceDraft.ai ? ' · 有内容' : '') + '</summary><textarea id="sourceAiResult" class="source-result" maxlength="10000" rows="6" placeholder="核对 AI 回答后，可修改并保存为自己的批注…"' + disabled + '>' + esc(sourceDraft.ai) + '</textarea><button class="btn" data-source-action="save-note"' + disabled + '>保存批注</button></details></section>';
 }
@@ -250,8 +250,15 @@ async function sourceAsk(kind) {
   } else if (!window.wordIsle || !window.wordIsle.localSource) { toast('请在完整桌面版中使用内置模型'); return; }
   if (!sourceSave(true)) return;
   const history = sourceDraft.aiTurns.slice(-2).map(function (turn) { return '学生：' + turn.question + '\n助手：' + turn.answer.slice(0, 400); }).join('\n').slice(-1000);
-  const request = { title: sourceDraft.title, text: text, kind: kind, question: question, history: history };
-  sourceDraft.aiBusy = true; sourceDraft.aiError = ''; render();
+  const streamId = 'cmp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+  const request = { title: sourceDraft.title, text: text, kind: kind, question: question, history: history, streamId: streamId };
+  sourceDraft.aiBusy = true; sourceDraft.aiError = ''; sourceDraft.aiStream = ''; render();
+  const stopStream = window.wordIsle && window.wordIsle.onAiChunk ? window.wordIsle.onAiChunk(function (info) {
+    if (!info || info.streamId !== streamId) return;
+    sourceDraft.aiStream = String(info.text || '');
+    const preview = document.getElementById('sourceStreamPreview');
+    if (preview) preview.textContent = sourceDraft.aiStream;
+  }) : null;
   try {
     let reply;
     if (!api) reply = await window.wordIsle.localSource(request);
@@ -269,7 +276,7 @@ async function sourceAsk(kind) {
     sourceDraft.aiTurns = sourceDraft.aiTurns.slice(-4); sourceDraft.aiQuestion = '';
     sourceSave(true, true);
   } catch (err) { sourceDraft.aiError = '生成失败：' + (err.message || '请重试'); }
-  finally { sourceDraft.aiBusy = false; render(); }
+  finally { if (stopStream) stopStream(); sourceDraft.aiBusy = false; sourceDraft.aiStream = ''; render(); }
 }
 
 let sourcePdfJsPromise = null;

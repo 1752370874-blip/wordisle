@@ -80,7 +80,7 @@ function loadStore() {
 let saveTimer = 0;
 function save() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(flushSave, 150);
+  saveTimer = setTimeout(flushSave, 800);
 }
 // 液态玻璃开关：body.lg 控制整套玻璃样式
 function applyGlass() {
@@ -395,11 +395,16 @@ function msVoiceId() {
   return MS_VOICES[0].id;
 }
 let ttsAudio = null;
+let ttsBlobUrl = '';
 let speakToken = 0;
+function revokeTtsBlob() {
+  if (ttsBlobUrl) { try { URL.revokeObjectURL(ttsBlobUrl); } catch (_) {} ttsBlobUrl = ''; }
+}
 function stopSpeak() {
   StudyTools.stop();
   speakToken += 1;
   if (ttsAudio) { try { ttsAudio.pause(); } catch (e) { /* 忽略 */ } ttsAudio = null; }
+  revokeTtsBlob();
   try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* 忽略 */ }
 }
 function splitForTts(text, limit) {
@@ -495,15 +500,21 @@ function playAudioFrom(srcPromise, rate, handlers) {
   srcPromise.then(function (src) {
     if (!still()) return;
     if (!src) { fail(); return; }
-    // 保证同一时刻只有一个音频在播
+    // 保证同一时刻只有一个音频在播，并自动释放旧的 Blob URL
     if (ttsAudio) { try { ttsAudio.pause(); } catch (e) { /* 忽略 */ } }
-    const a = new Audio(src);
+    revokeTtsBlob();
+    let audioSrcUrl = src;
+    if (src instanceof Uint8Array || src instanceof ArrayBuffer) {
+      ttsBlobUrl = URL.createObjectURL(new Blob([src], { type: 'audio/wav' }));
+      audioSrcUrl = ttsBlobUrl;
+    }
+    const a = new Audio(audioSrcUrl);
     a.playbackRate = rate;
     ttsAudio = a;
     if (handlers.audio) handlers.audio(a);
     if (handlers.time) a.ontimeupdate = function () { if (still()) handlers.time(a.currentTime, a.duration || 0); };
-    a.onended = function () { if (still() && handlers.ended) handlers.ended(); };
-    a.onerror = fail;
+    a.onended = function () { if (ttsAudio === a) revokeTtsBlob(); if (still() && handlers.ended) handlers.ended(); };
+    a.onerror = function () { if (ttsAudio === a) revokeTtsBlob(); fail(); };
     return a.play();
   }).catch(fail);
 }
@@ -550,7 +561,7 @@ function speakBaidu(text, rate) {
   next();
 }
 function localVoiceSource(text, speed, accent=store.settings.localAccent) {
-  return window.wordIsle.neuralVoice({text, speed, voice:accent==='gb'?21:3}).then(result=>result.ok?result.audio:null);
+  return window.wordIsle.neuralVoice({text, speed, voice:accent==='gb'?21:3}).then(result=>result.ok?(result.audioBytes||result.audio):null);
 }
 
 function speak(text, rate) {
@@ -887,6 +898,28 @@ const NAV_ORDER = ['home', 'decks', 'readings', 'dict', 'listen', 'companion', '
 // 文章仅保存在本次运行的内存中，不参与同步、备份或网络请求。
 let mapText = '';
 let mapAnalyzed = false;
+let mapLemmaIndex = null;
+function mapLemmaOf(word) {
+  const w = norm(word);
+  if (!w) return w;
+  if (!mapLemmaIndex && window.WordIsleForms) {
+    mapLemmaIndex = new Map();
+    const forms = window.WordIsleForms;
+    for (const base of Object.keys(forms)) {
+      const b = norm(base);
+      const desc = String(forms[base] || '');
+      const matches = desc.match(/[a-zA-Z]+(?:'[a-zA-Z]+)*/g);
+      if (matches) {
+        for (let i = 0; i < matches.length; i++) {
+          const f = norm(matches[i]);
+          if (f && f !== b && !mapLemmaIndex.has(f)) mapLemmaIndex.set(f, b);
+        }
+      }
+    }
+  }
+  if (mapLemmaIndex && mapLemmaIndex.has(w)) return mapLemmaIndex.get(w);
+  return w;
+}
 function viewTextMap() {
   let result = '';
   if (mapAnalyzed) {
@@ -901,13 +934,14 @@ function viewTextMap() {
     const marked = parts.map(function (p, i) {
       if (i % 2 === 0) return esc(p);
       total++;
-      if (practiced.has(norm(p))) { seen++; return '<mark class="map-seen">' + esc(p) + '</mark>'; }
-      unseen.add(norm(p));
+      const lower = norm(p), lemma = mapLemmaOf(lower);
+      if (practiced.has(lower) || practiced.has(lemma)) { seen++; return '<mark class="map-seen">' + esc(p) + '</mark>'; }
+      unseen.add(lemma);
       return '<mark class="map-unseen">' + esc(p) + '</mark>';
     }).join('');
     result = '<section class="panel"><h3>练习记录覆盖 ' + (total ? Math.round(seen * 100 / total) : 0) + '%</h3>' +
-      '<p class="muted">共 ' + total + ' 个英文词次，其中 ' + seen + ' 个词次有练习记录；' + unseen.size + ' 个不同词形没有记录。绿色为练习过，橙色为没有记录。</p>' +
-      '<p class="muted">按原词形精确匹配，不推断变形；练习过不等于已掌握，未记录也不等于不认识。</p>' +
+      '<p class="muted">共 ' + total + ' 个英文词次，其中 ' + seen + ' 个词次有练习记录；' + unseen.size + ' 个不同词元没有记录。绿色为练习过，橙色为没有记录。</p>' +
+      '<p class="muted">已自动结合词形还原匹配常见复数、过去式与分词变形；练习过不等于已掌握，未记录也不等于不认识。</p>' +
       '<div class="map-result">' + marked + '</div></section>';
   }
   return '<section class="panel"><h3>粘贴一篇英文文章</h3><p class="muted">文章只在本机内存中分析，关闭程序后不会保存。最多 20,000 字符。</p>' +
@@ -1558,19 +1592,38 @@ function ensureDict() {
 }
 const extendedPromises = Object.create(null);
 const extendedMaps = Object.create(null);
+const extendedOrder = [];
+const EXTENDED_LRU_MAX = 4;
+function touchExtended(letter) {
+  const idx = extendedOrder.indexOf(letter);
+  if (idx >= 0) extendedOrder.splice(idx, 1);
+  extendedOrder.push(letter);
+  while (extendedOrder.length > EXTENDED_LRU_MAX) {
+    const oldest = extendedOrder.shift();
+    if (window.EXT_DICT_PARTS) delete window.EXT_DICT_PARTS[oldest];
+    delete extendedMaps[oldest];
+  }
+}
 function dictPart(word) {
   const first = String(word || '').toLowerCase()[0];
   return /[a-z]/.test(first || '') ? first : '_';
 }
 function ensureExtended(letter) {
   const parts = window.EXT_DICT_PARTS || {};
-  if (parts[letter]) return Promise.resolve(true);
+  if (parts[letter]) { touchExtended(letter); return Promise.resolve(true); }
   if (extendedPromises[letter]) return extendedPromises[letter];
   extendedPromises[letter] = new Promise(function (resolve) {
     const s = document.createElement('script');
     s.src = 'data/extended-dict/' + letter + '.js';
-    s.onload = function () { delete extendedPromises[letter]; if (state.view === 'dict') render(); resolve(!!(window.EXT_DICT_PARTS || {})[letter]); };
-    s.onerror = function () { delete extendedPromises[letter]; resolve(false); };
+    s.onload = function () {
+      s.remove();
+      delete extendedPromises[letter];
+      const ok = !!(window.EXT_DICT_PARTS || {})[letter];
+      if (ok) touchExtended(letter);
+      if (state.view === 'dict') render();
+      resolve(ok);
+    };
+    s.onerror = function () { s.remove(); delete extendedPromises[letter]; resolve(false); };
     document.body.appendChild(s);
   });
   return extendedPromises[letter];
@@ -1578,6 +1631,7 @@ function ensureExtended(letter) {
 function extendedMap(letter) {
   const rows = (window.EXT_DICT_PARTS || {})[letter];
   if (!rows) return null;
+  touchExtended(letter);
   if (!extendedMaps[letter]) {
     const map = new Map();
     rows.forEach(function (r) { if (!map.has(r[0])) map.set(r[0], r); });

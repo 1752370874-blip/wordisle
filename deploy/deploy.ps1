@@ -14,13 +14,14 @@ Add-Type -AssemblyName System.Windows.Forms | Out-Null
 Add-Type -AssemblyName System.IO.Compression.FileSystem | Out-Null
 
 $TITLE = '词屿一键部署'
-$BASE = 'https://github.com/1752370874-blip/wordisle/releases/download/v3.9.56-preview/'
+$BASE = 'https://github.com/1752370874-blip/wordisle/releases/download/v4.0.0/'
+$PARTS_BASE = 'https://github.com/1752370874-blip/wordisle/releases/download/v3.9.56-preview/'
 $PARTS = @(
   @{ Name = 'WordIsle-3.9.56-enhance-models.zip.001'; Sha256 = 'db6c957590e26bceb4d4d4954681c1c4f73608fe33d93769357aab495c51a139'; Size = 1572864000 },
   @{ Name = 'WordIsle-3.9.56-enhance-models.zip.002'; Sha256 = '9c68428d8be6bfb0407d0e5006eeb5f0c64d8de2d6414330adcf59632114f3cc'; Size = 1572864000 },
   @{ Name = 'WordIsle-3.9.56-enhance-models.zip.003'; Sha256 = 'd1edeb3a9a9e1473062d0fd8a0ee9ed4e2bf66a3b319176d9b5170e3522d21b5'; Size = 855507768 }
 )
-$SETUP = @{ Name = 'WordIsle-3.9.56-preview-Setup-x64.exe'; Sha256 = '14d0c0cb9991c4a8b45c43e9ca99cfb1eff6f78a7ce8ab0086c9e65c59934d64'; Size = 515758205 }
+$SETUP = @{ Name = 'WordIsle-4.0.0-Setup-x64.exe'; Sha256 = '1e12258f6a63291236fb2182daf820f81243449bee8dc7b8856139c7ae78647f'; Size = 471959732 }
 
 function Info($text) { Write-Host "  $text" -ForegroundColor Cyan }
 function Ok($text) { Write-Host "  $text" -ForegroundColor Green }
@@ -110,7 +111,7 @@ function Pick-AppFolder {
 }
 
 Write-Host ''
-Write-Host '  词屿 3.9.56 · 一键部署离线增强包' -ForegroundColor White
+Write-Host '  词屿 4.0.0 · 一键部署离线增强包' -ForegroundColor White
 Write-Host '  适用 Windows 10 / 11 x64' -ForegroundColor DarkGray
 Write-Host ''
 
@@ -171,7 +172,7 @@ Info "临时目录：$work（剩余 $free GB）"
 foreach ($part in $PARTS) {
   $path = Join-Path $work $part.Name
   if ($PartsDir) { $path = Join-Path $PartsDir $part.Name }
-  Get-File ($BASE + $part.Name) $path $part.Sha256 $part.Size
+  Get-File ($PARTS_BASE + $part.Name) $path $part.Sha256 $part.Size
 }
 
 # ---------- 4. 合并与解压 ----------

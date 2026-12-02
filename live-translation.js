@@ -156,10 +156,9 @@ async function speechStart() {
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: false, audio: { deviceId: speechState.device ? { exact: speechState.device } : undefined, channelCount: 1, echoCancellation: true, noiseSuppression: true } });
     if (epoch !== speechState.epoch || state.view !== 'listen') { stream.getTracks().forEach(track => track.stop()); return; }
-    context = new AudioContext({ sampleRate: 16000 });
+    try { context = new AudioContext({ sampleRate: 16000 }); } catch (_) { context = new AudioContext(); }
     await context.audioWorklet.addModule(new URL('microphone-worklet.js', document.baseURI).href);
     if (epoch !== speechState.epoch || state.view !== 'listen') { stream.getTracks().forEach(track => track.stop()); await context.close(); return; }
-    if (context.sampleRate !== 16000) throw Error('当前设备不支持 16kHz 采样，请导入音频或更换麦克风');
     const label = stream.getAudioTracks()[0].label || '麦克风';
     const emit = segment => {
       speechState.queue.push({ segment, label, config });

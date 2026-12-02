@@ -32,8 +32,9 @@ function createLocalModel(root, log = function () {}, options = {}) {
     if (!fs.existsSync(runtimeFile)) throw Error('本地推理组件缺失，请重新解压词屿');
     startup = (async () => {
       runtime = await import(pathToFileURL(runtimeFile).href);
-      llama = await runtime.getLlama({ gpu: false, build: 'never' });
-      model = await llama.loadModel({ modelPath: path.join(modelDirectory, file), gpuLayers: 0 });
+      const useGpu = process.env.WORD_ISLE_GPU === '1';
+      llama = await runtime.getLlama({ gpu: useGpu ? 'auto' : false, build: 'never' });
+      model = await llama.loadModel({ modelPath: path.join(modelDirectory, file), ...(useGpu ? {} : { gpuLayers: 0 }) });
       context = await model.createContext({ contextSize: 4096, sequences: options.translation ? 1 : 2, threads: Math.min(8, os.cpus().length) });
     })();
     try { await startup; }
@@ -124,8 +125,16 @@ function createLocalModel(root, log = function () {}, options = {}) {
       }
       const maxTokens = Math.min(kind === 'translate' ? 2000 : 900, 3800 - model.tokenize(prompt).length);
       if (maxTokens < 300) throw Error('本次资料较长，请在参考范围中选择较短段落');
-      const result = await session.promptWithMeta(prompt, { maxTokens,
-        temperature: options.translation ? 0 : 0.1, topK: options.translation ? 20 : undefined, topP: options.translation ? .6 : undefined, signal });
+      const onChunk = typeof input.onChunk === 'function' ? input.onChunk : null;
+      let streamed = '';
+      const result = await session.promptWithMeta(prompt, {
+        maxTokens,
+        temperature: options.translation ? 0 : 0.1,
+        topK: options.translation ? 20 : undefined,
+        topP: options.translation ? .6 : undefined,
+        signal,
+        ...(onChunk ? { onTextChunk: chunk => { if (!chunk) return; streamed += chunk; try { onChunk(chunk, streamed); } catch (_) {} } } : {})
+      });
       if (result.stopReason === 'maxTokens') throw Error('回答超出长度，请缩短原文后重试');
       const answer = String(result.responseText || '').trim();
       if (!answer) throw Error('本地模型未返回内容');
