@@ -37,8 +37,8 @@
       var url = urlFor(key);
       if (url) {
         // 直链走 GitHub Releases：点击后告诉用户正在下载什么
-        if (key === 'install') showTip('正在从 GitHub Releases 下载安装包（约 ' + (cfg.installSize || '492 MB') + '）…');
-        if (key === 'win') showTip('正在从 GitHub Releases 下载绿色版（约 ' + (cfg.winSize || '527 MB') + '）…');
+        if (key === 'install') showTip('正在从 GitHub Releases 下载安装包（约 ' + (cfg.installSize || '450 MB') + '）…');
+        if (key === 'win') showTip('正在从 GitHub Releases 下载绿色版（约 ' + (cfg.winSize || '484 MB') + '）…');
         return;
       }
       e.preventDefault();

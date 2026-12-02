@@ -36,11 +36,11 @@
 <main id="top">
   <section class="hero">
     <div class="hero-copy">
-      <p class="kicker">离线优先 · 口语对练 · v3.9.56</p>
+      <p class="kicker">离线优先 · FSRS 自适应记忆 · v4.0.0</p>
       <h1>每天一点，<br><em>词自成屿。</em></h1>
-      <p class="lead">词屿是一款离线可用的英语学习桌面应用：42 本词书、770,610 条本地词条、16 个外刊来源与 150 篇官方全文，文章可以直接在软件里读完，也能打开「口语对练」和小屿用英语聊天。本机账号加密保存学习记录，本地 AI 伴学与离线翻译随包运行，不把资料发到外部服务。</p>
+      <p class="lead">词屿是一款离线可用的英语学习桌面应用：42 本词书与 FSRS-4.5 自适应间隔重复、770,610 条本地词条、16 个外刊来源与 150 篇官方全文，支持口语对练与本地 AI 流式伴学。本机账号加密保存学习记录，核心功能随包运行，不把资料发到外部服务。</p>
       <div class="hero-actions">
-        <a class="btn btn-primary" href="#download" data-download="install">点击此处下载<span class="btn-note">v3.9.56 · 492 MB</span></a>
+        <a class="btn btn-primary" href="#download" data-download="install">点击此处下载<span class="btn-note">v4.0.0 · 450 MB</span></a>
         <a class="btn btn-ghost" href="#features">看看功能</a>
       </div>
       <ul class="hero-meta">
@@ -76,8 +76,8 @@
     <div class="grid features">
       <article class="card">
         <span class="glyph" aria-hidden="true">说</span>
-        <h3>口语对练 <span class="badge">3.9.56 新增</span></h3>
-        <p>左侧打开「口语对练」，点「开始通话」就能用英语自由聊天：本地识别、小屿语音回复，可静音、挂断或在小屿回复时点「我来说」接过话轮。挂断后能点最后一句旁的「纠正上一句」，改完听写再让它重新接话。</p>
+        <h3>口语对练 <span class="badge">4.0.0 增强</span></h3>
+        <p>左侧打开「口语对练」，点「开始通话」就能用英语自由聊天：支持 44.1/48 kHz 麦克风自动重采样与热复用语音合成，说完稍停自动识别、小屿语音回复，可随时打断或「纠正上一句」。</p>
       </article>
       <article class="card">
         <span class="glyph" aria-hidden="true">景</span>
@@ -101,13 +101,13 @@
       </article>
       <article class="card">
         <span class="glyph" aria-hidden="true">岛</span>
-        <h3>42 本词书，一座词岛</h3>
-        <p>小学、初高中、四六级、考研、雅思、托福、GRE 与牛津 / 柯林斯词表分册，74,278 条收录、16,521 个去重词形；42 本词书补齐英美音标，SM-2 间隔复习只复习该复习的词。</p>
+        <h3>42 本词书 · FSRS-4.5 <span class="badge">4.0.0 升级</span></h3>
+        <p>小学、初高中、四六级、考研、雅思、托福、GRE 与牛津 / 柯林斯词表分册，74,278 条收录、16,521 个去重词形；升级 FSRS-4.5 自适应间隔重复算法，按记忆稳定性动态调度复习（最长 180 天）。</p>
       </article>
       <article class="card">
         <span class="glyph" aria-hidden="true">AI</span>
-        <h3>本地 AI 伴学与离线翻译</h3>
-        <p>随包内置 Whisper base.en、Kokoro 英 / 美音色、Opus-MT 轻量英译中与 Silero VAD；生成式伴学、自由对话、增强听写使用可选「词屿离线增强包」（Qwen3-4B + Hy-MT2）。Windows x64 CPU 推理，不需要 Ollama / Python / CUDA。</p>
+        <h3>本地 AI 流式伴学与离线翻译</h3>
+        <p>随包内置 Whisper base.en、Kokoro 英 / 美音色、Opus-MT 轻量英译中与 Silero VAD；搭配「词屿离线增强包」（Qwen3-4B + Hy-MT2）支持逐字流式伴学与优先高精度离线翻译，无需 Ollama / Python / CUDA。</p>
       </article>
       <article class="card">
         <span class="glyph" aria-hidden="true">锁</span>
@@ -178,13 +178,13 @@
     <div class="grid download-grid">
       <article class="card download-card">
         <div class="dl-head"><span class="os">Windows · 安装包</span><span class="badge">推荐</span></div>
-        <p class="dl-version">v3.9.56 · x64 · <span data-install-size>492 MB</span></p>
+        <p class="dl-version">v4.0.0 · x64 · <span data-install-size>450 MB</span></p>
         <a class="btn btn-primary wide" href="#" data-download="install">下载 Windows 安装包</a>
-        <p class="dl-note">双击安装，按提示选择安装位置（默认 <code>%LOCALAPPDATA%\Programs\WordIsle</code>），桌面与开始菜单自动创建快捷方式。升级安装会保留本机账号与学习记录，卸载同样保留。可执行文件没有 CA 代码签名，SmartScreen 可能提示「未知发布者」：点「更多信息 → 仍要运行」。</p>
+        <p class="dl-note">双击安装，按提示选择安装位置（默认 <code>%LOCALAPPDATA%\Programs\WordIsle</code>），桌面与开始菜单自动创建快捷方式。升级安装会自动检测关闭旧进程并保留本机账号与学习记录，卸载同样保留。可执行文件没有 CA 代码签名，SmartScreen 可能提示「未知发布者」：点「更多信息 → 仍要运行」。</p>
       </article>
       <article class="card download-card">
         <div class="dl-head"><span class="os">Windows · 绿色版</span><span class="badge muted">免安装</span></div>
-        <p class="dl-version">v3.9.56 · x64 · <span data-win-size>527 MB</span></p>
+        <p class="dl-version">v4.0.0 · x64 · <span data-win-size>484 MB</span></p>
         <a class="btn btn-ghost wide" href="#" data-download="win">下载绿色版 ZIP</a>
         <p class="dl-note">解压到任意目录（例如 <code>D:\词屿体验版</code>），双击 <code>WordIsle.exe</code> 即可运行。请保留整个文件夹，本地模型和运行组件都在 <code>resources</code> 里；首次打开会进入注册 / 登录。</p>
       </article>
@@ -204,7 +204,7 @@
       </article>
     </div>
     <ul class="reqs">
-      <li><b>体积</b>：安装包 492 MB，绿色版 527 MB，离线增强包 3.73 GB（3 个分卷）。常用组合下载约 1 GB，装齐增强包约 4.2 GB，解压后合计约 6 GB；建议 Windows x64、8 GB 内存以上（16 GB 更稳），不需要独立显卡。</li>
+      <li><b>体积</b>：4.0.0 无损瘦身后安装包仅 450 MB，绿色版 484 MB，离线增强包 3.73 GB（3 个分卷）。建议 Windows x64、8 GB 内存以上（16 GB 更稳），不需要独立显卡。</li>
       <li><b>源码与版本</b>：仓库 <a href="https://github.com/1752370874-blip/wordisle">github.com/1752370874-blip/wordisle</a>，历史版本与校验值在 <a href="https://github.com/1752370874-blip/wordisle/releases">Releases</a>。</li>
       <li><b>数据位置</b>：使用独立数据目录 <code>%APPDATA%\WordIsle-Contest-Preview</code>，与旧的 3.9.x 安装版互不影响；可在设置里导出 / 导入加密备份。</li>
       <li><b>更新</b>：联网增强模式下启动时会读取本页的 <code>version.json</code> 检查新版本；词书与全文随版本更新；外刊按 6 / 12 / 24 小时检查，最多保留 1500 条公共缓存。</li>
@@ -227,7 +227,7 @@
       </details>
       <details>
         <summary>下载按钮跳到哪了？</summary>
-        <p>跳到 GitHub Releases 的固定直链：安装包 <code>releases/latest/download/WordIsle-3.9.56-preview-Setup-x64.exe</code>，绿色版 <code>releases/latest/download/WordIsle-3.9.56-preview-win-x64.zip</code>。如果浏览器拦截了跳转，也可以直接打开 <a href="https://github.com/1752370874-blip/wordisle/releases/latest">Releases 页面</a> 手动下载。</p>
+        <p>跳到 GitHub Releases 的固定直链：安装包 <code>releases/latest/download/WordIsle-4.0.0-Setup-x64.exe</code>，绿色版 <code>releases/latest/download/WordIsle-4.0.0-win-x64.zip</code>。如果浏览器拦截了跳转，也可以直接打开 <a href="https://github.com/1752370874-blip/wordisle/releases/latest">Releases 页面</a> 手动下载。</p>
       </details>
       <details>
         <summary>离线增强包怎么装？</summary>
