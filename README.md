@@ -6,7 +6,7 @@
 
 **每天一点，词自成屿。**
 
-离线可用的英语学习桌面应用 · Windows 10 / 11 (x64) · 本机账号 · 数据只留在本机
+离线英语学习桌面应用 · Windows 10 / 11（x64）与 macOS 12+（Apple 芯片）
 
 ### [⬇ 点击此处下载（官网下载区）](https://1752370874-blip.github.io/wordisle/#download)
 
@@ -16,27 +16,46 @@
 
 ---
 
-> **当前版本：v4.0.0**
-> 全面升级 FSRS-4.5 自适应间隔重复、本地/API 流式伴学、Hy-MT2 优先翻译路由、Kokoro 热复用与零拷贝朗读、全采样率麦克风重采样、文章词汇地图词形还原、CSP/沙箱加固，并完成无损体积瘦身（安装包 450 MB，绿色版 484 MB）。
+从词书选词，用翻卡、选择、填空、拼写或听写练习，再按到期提醒复习。词库、已有阅读内容和学习进度都可离线使用。需要在本机运行 AI 伴学、翻译或增强语音时，可另装离线增强包。
 
-## ⬇ 下载
+## 下载与安装
 
 | 文件 | 大小 | 说明 |
 | --- | --- | --- |
 | **[WordIsle-4.0.0-Setup-x64.exe](https://github.com/1752370874-blip/wordisle/releases/latest/download/WordIsle-4.0.0-Setup-x64.exe)** | 450 MB | **推荐**：Windows 安装包，双击按提示安装；升级自动关闭旧进程并保留本机账号与学习记录 |
 | [WordIsle-4.0.0-win-x64.zip](https://github.com/1752370874-blip/wordisle/releases/latest/download/WordIsle-4.0.0-win-x64.zip) | 484 MB | **绿色版**：解压后双击 `WordIsle.exe`，不写安装记录 |
-| [WordIsle-3.9.56-enhance-models.zip.001](https://github.com/1752370874-blip/wordisle/releases/download/v3.9.56-preview/WordIsle-3.9.56-enhance-models.zip.001) / [.002](https://github.com/1752370874-blip/wordisle/releases/download/v3.9.56-preview/WordIsle-3.9.56-enhance-models.zip.002) / [.003](https://github.com/1752370874-blip/wordisle/releases/download/v3.9.56-preview/WordIsle-3.9.56-enhance-models.zip.003) | 3.73 GB | 可选：离线增强包（Qwen3-4B 伴学 / 对话、Hy-MT2 翻译、Whisper small、Pocket English），3 个分卷必须集齐（旧版已安装无需重复下载） |
+| **[macOS Apple 芯片版 DMG](https://github.com/1752370874-blip/wordisle/releases/download/v4.0.1-mac/WordIsle-4.0.1-mac-arm64.dmg)** | 见发布页 | 4.0.1，macOS 12 及以上，打开 DMG 后把「词屿」拖到「应用程序」 |
 
 **安装版**：双击安装包 → 选择安装位置（默认 `%LOCALAPPDATA%\Programs\WordIsle`）→ 打开词屿 → 注册本机账号。安装包与绿色版已内置全部词书、全文数据、断句与轻量语音 / 翻译模型，核心功能完全离线。
 
 **绿色版**：解压到任意目录（例如 `D:\词屿体验版`）→ 双击 `WordIsle.exe`。请保留整个文件夹，本地模型和运行组件都在 `resources` 里。
 
-**新手一键部署**：不想手动解压三个分卷？下载 [WordIsle-OneClick-Deploy.cmd](https://github.com/1752370874-blip/wordisle/releases/latest/download/WordIsle-OneClick-Deploy.cmd) 双击运行（约 14 KB），脚本会自动检查 / 安装词屿、下载并逐个校验 3 个分卷、合并解压、放到正确位置，最后帮你打开词屿。源码与生成脚本见 [deploy/](deploy/)。
+**macOS**：现提供 M 系列版。芯片型号可以在「关于本机」查看。DMG 尚未通过 Apple 公证，系统首次打开时可能显示开发者验证提示。
 
-**离线增强包**：下载 `.001`、`.002`、`.003` 三个分卷放在同一目录，用 [7-Zip](https://www.7-zip.org/) 打开 `.001` 解压；把解压出的「词屿离线增强包」文件夹与词屿的程序文件夹放在**同一个父目录**下（例如 `D:\词屿离线增强包` 与 `D:\词屿体验版` 并列），重新打开词屿即可。只背词、查词、阅读、自然语音与英文转写可以不装。
+## 离线增强包
 
-> GitHub 单个发布文件上限 2 GB，所以离线增强包按 1.5 GB 分卷分发；二进制与模型都不进 Git 历史（`.gitignore` 已排除 `*.exe`、`*.zip`、`models/`）。
-> 校验值见 Release 说明与仓库根的 [SHA256SUMS.txt](SHA256SUMS.txt)。
+可选下载，提供 Qwen3-4B 本地伴学与对话、Hy-MT2 英译中、Whisper 英语识别，以及 Pocket English 的 Alba 音色。两端共用已发布的模型分卷，合计约 4.0 GB（3.73 GiB）。
+
+### macOS（Apple 芯片）
+
+1. 安装词屿 4.0.1 Mac 版。若已经打开词屿，先退出。
+2. 下载 [Mac 离线增强部署脚本](https://github.com/1752370874-blip/wordisle/releases/download/v4.0.1-mac/WordIsle-Mac-Offline-Deploy.command)。如果下载到了「下载」文件夹，在「终端」执行：
+
+   ```bash
+   /bin/bash "$HOME/Downloads/WordIsle-Mac-Offline-Deploy.command"
+   ```
+
+3. 等终端显示「部署完成」后，重新打开词屿。可以在「AI 伴学」中选择本地模式，发起一次问答确认模型可用。
+
+初次部署需要联网，建议给下载和解压预留 15 GB。脚本逐卷校验 SHA-256，支持断点续传，已验证的分卷会复用。已有三个分卷时，把它们放在脚本旁边即可。部署在 `~/Library/Application Support/WordIsle/offline-v3.9.56/models`，无需管理员权限。仅检查文件是否部署齐全时，在上面的命令末尾加 `--verify`。
+
+### Windows
+
+[一键部署脚本](https://github.com/1752370874-blip/wordisle/releases/download/v4.0.0/WordIsle-OneClick-Deploy.cmd)会检查或安装应用，然后下载、校验并解压三个分卷。
+
+手动部署时，把三个分卷放到同一目录，用 [7-Zip](https://www.7-zip.org/) 打开 `.001` 解压。把「词屿离线增强包」与词屿程序文件夹放在同一父目录，再打开词屿。
+
+模型文件：[第 1 卷](https://github.com/1752370874-blip/wordisle/releases/download/v3.9.56-preview/WordIsle-3.9.56-enhance-models.zip.001) · [第 2 卷](https://github.com/1752370874-blip/wordisle/releases/download/v3.9.56-preview/WordIsle-3.9.56-enhance-models.zip.002) · [第 3 卷](https://github.com/1752370874-blip/wordisle/releases/download/v3.9.56-preview/WordIsle-3.9.56-enhance-models.zip.003) · [分卷校验值](SHA256SUMS.txt) · [Mac 下载校验值](https://github.com/1752370874-blip/wordisle/releases/download/v4.0.1-mac/SHA256SUMS-mac.txt)
 
 ---
 
@@ -54,7 +73,7 @@
 ## 功能
 
 - **口语对练与情景练习**：本地英语识别 + 小屿语音回复，支持打断、纠错与场景化表达练习。
-- **九本考试词库 + 42 本词书广场**：CET-4/6、考研、雅思、托福、GRE、牛津 3000/5000、柯林斯五星，SM-2 间隔重复（前密后疏的 5 分钟 → 90 天档位）。
+- **词书与间隔复习**：支持 CET-4/6、考研、雅思、托福、GRE 等词书。FSRS 根据每个词的答题表现调整间隔。Mac 版支持逐轮自定义遗忘曲线，修改时可实时看到间隔与累计时间。
 - **770,610 条离线词条**：中英互查，常用 65,000 条支持中文反查；音标、词性、释义、例句离线可用。
 - **外刊订阅与全文阅读**：16 个来源频道，150 篇经完整性校验的官方全文，6/12/24 小时自动检查，最多 1500 条公共缓存。
 - **本地 AI 伴学**：小屿讲解、全文翻译与逐段讲解、听力解析；本地推理不外发资料，选 API 模式时才按界面提示发送。
@@ -136,7 +155,7 @@ macOS 包必须在 macOS 上构建（`codesign` / `hdiutil` / 公证只有 macOS
 cd desktop/macos-build && ./build-macos.sh
 ```
 
-也可以在 GitHub Actions 里手动触发 `.github/workflows/build-macos.yml`，在 `macos-14` runner 上免费产出 DMG。
+用 Apple 芯片 Mac 构建和验证，或在 GitHub Actions 运行 `.github/workflows/build-macos.yml`。详见 [macOS 构建说明](desktop/macos-build/README-mac.md)。
 
 ## 官网
 
