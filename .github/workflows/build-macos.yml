@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   mac:
-    runs-on: macos-15
+    runs-on: macos-15-arm64
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
@@ -35,7 +35,7 @@ jobs:
           if ! bash desktop/macos-build/build-macos.sh 2>&1 | tee "${RUNNER_TEMP}/wordisle-build.log"; then
             while IFS= read -r line; do
               printf '::error::%s\n' "$line"
-            done < <(grep -Ei 'error|ERR!|cannot|failed|not found|unsupported' "${RUNNER_TEMP}/wordisle-build.log" | tail -n 8)
+            done < <(tail -n 16 "${RUNNER_TEMP}/wordisle-build.log")
             exit 1
           fi
       - name: Verify mounted DMG and launch the app

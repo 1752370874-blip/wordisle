@@ -2,8 +2,10 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-if [[ "$(uname -s):$(uname -m)" != Darwin:arm64 ]]; then
-  echo "Build this DMG on a native Apple silicon Mac." >&2
+host="$(uname -s):$(uname -m)"
+echo "Packaging on $host"
+if [[ "$host" != Darwin:arm64 ]]; then
+  echo "Expected a native Apple silicon Mac, found $host." >&2
   exit 1
 fi
 
