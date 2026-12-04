@@ -12,8 +12,8 @@ fi
 npm install --no-audit --no-fund
 node prepare-macos.mjs
 
-signing=()
+signing=(--publish never)
 if [[ -z "${CSC_LINK:-}" ]]; then
   signing+=(-c.mac.identity=-)
 fi
-npx --no-install electron-builder --mac dmg --arm64 --publish never "${signing[@]}"
+npx --no-install electron-builder --mac dmg --arm64 "${signing[@]}"
