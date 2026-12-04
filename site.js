@@ -19,7 +19,6 @@
     if (key === 'repo') return cfg.github || '';
     return '';
   }
-  var sizeFor = { install: cfg.installSize, win: cfg.winSize };
   document.querySelectorAll('[data-download]').forEach(function (el) {
     var url = urlFor(el.getAttribute('data-download'));
     if (url) {
@@ -39,11 +38,12 @@
         // 直链走 GitHub Releases：点击后告诉用户正在下载什么
         if (key === 'install') showTip('正在从 GitHub Releases 下载安装包（约 ' + (cfg.installSize || '450 MB') + '）…');
         if (key === 'win') showTip('正在从 GitHub Releases 下载绿色版（约 ' + (cfg.winSize || '484 MB') + '）…');
+        if (key === 'mac') showTip('正在从 GitHub Releases 下载 Apple 芯片版 DMG…');
         return;
       }
       e.preventDefault();
       if (key === 'mac') {
-        showTip('macOS 安装包需要在 Mac 上构建，请查看「常见问题 → 有 macOS 版吗」。');
+        showTip('macOS 安装包链接暂不可用，请从 GitHub Releases 查看。');
       } else {
         showTip('安装包直链暂不可用，正在打开 GitHub Releases 页面…');
         if (cfg.winDownloadFallback) window.open(cfg.winDownloadFallback, '_blank', 'noopener');
