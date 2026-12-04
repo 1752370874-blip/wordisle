@@ -27,7 +27,7 @@ window.SITE_CONFIG = {
   winDownloadFallback: 'https://github.com/1752370874-blip/wordisle/releases/latest',
 
   // Apple 芯片版 DMG
-  macDownload: 'https://github.com/1752370874-blip/wordisle/releases/download/v4.0.0/WordIsle-4.0.0-mac-arm64.dmg',
+  macDownload: 'https://github.com/1752370874-blip/wordisle/releases/download/v4.0.1-mac/WordIsle-4.0.1-mac-arm64.dmg',
 
   // GitHub 仓库
   github: 'https://github.com/1752370874-blip/wordisle',
