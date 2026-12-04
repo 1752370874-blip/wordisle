@@ -59,7 +59,7 @@
 
 ---
 
-## 本次版本：v4.0.0
+## v4.0 系列更新
 
 - **FSRS-4.5 自适应间隔重复**：为每个单词独立维护稳定性与难度，按遗忘曲线动态调度复习（最长 180 天），平滑兼容 3.9.x 历史记录。
 - **本地/API 流式伴学**：Qwen3-4B 与在线 API 均支持逐字流式响应，降低等待感；支持 `WORD_ISLE_GPU=1` 可选硬件加速。
@@ -127,8 +127,8 @@ wordisle/
 # 1) 主程序依赖（在线朗读用 edge-tts）
 npm install
 
-# 2) 四个运行时依赖（本地 AI、离线朗读/听译、全文提取、轻量翻译）
-for d in local-runtime speech-runtime reading-runtime translation-runtime; do (cd $d && npm ci); done
+# 2) Windows 运行时依赖（本地 AI、离线朗读/听译、全文提取）
+for d in local-runtime speech-runtime reading-runtime; do (cd "$d" && npm ci); done
 
 # 3) 模型：从发布包复制 resources/app/app/models/ 到仓库根的 models/
 #    （必需：whisper-base.en、kokoro-english、opus-mt-en-zh、silero-vad、sentence-boundary）
@@ -156,20 +156,8 @@ Apple 芯片版的源码和构建方式见 [macOS 构建说明](https://github.c
 官网是 `site/` 目录下的纯静态页面（`index.html` + `styles.css` + `config.js` + `site.js` + `assets/` + `version.json`），没有构建步骤：
 
 - 线上地址：<https://1752370874-blip.github.io/wordisle/>
-- 下载按钮、体积文字与增强包分卷都取自 `site/config.js`：
-
-```js
-window.SITE_CONFIG = {
-  version: '3.9.56-preview',
-  installDownload: 'https://github.com/1752370874-blip/wordisle/releases/latest/download/WordIsle-3.9.56-preview-Setup-x64.exe',
-  installSize: '492 MB',
-  winDownload: 'https://github.com/1752370874-blip/wordisle/releases/latest/download/WordIsle-3.9.56-preview-win-x64.zip',
-  winSize: '527 MB',
-  github: 'https://github.com/1752370874-blip/wordisle'
-};
-```
-
-- 软件内「检查更新」读取站点根的 `version.json`（`{"version": "...", "notes": "..."}`），发新版本时同步改它即可。
+- 下载链接维护在官网发布分支的 config.js。Windows 保持 v4.0.0，Mac 独立发布 v4.0.1-mac。
+- 应用的更新提示读取站点根目录的 version.json。
 
 本地预览：`cd site && python -m http.server 8123`，打开 <http://127.0.0.1:8123>。
 部署方式：把 `site/` 推送到本仓库的 `gh-pages` 分支，GitHub Pages 即以该分支根目录发布；详细步骤见 [site/DEPLOY-CN.md](site/DEPLOY-CN.md)。
