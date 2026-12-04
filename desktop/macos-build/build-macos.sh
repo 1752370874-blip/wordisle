@@ -3,17 +3,39 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 host="$(uname -s):$(uname -m)"
-echo "Packaging on $host"
 if [[ "$host" != Darwin:arm64 ]]; then
   echo "Expected a native Apple silicon Mac, found $host." >&2
   exit 1
 fi
 
-npm install --no-audit --no-fund
-node prepare-macos.mjs
+version="$(node -p 'require("./package.json").version')"
+electron="$(node -p 'require("./package.json").build.electronVersion')"
+scratch="$(mktemp -d)"
+archive="electron-v$electron-darwin-arm64.zip"
+electron_release="https://github.com/electron/electron/releases/download/v$electron"
+curl --fail --silent --show-error --location --retry 3 "$electron_release/$archive" -o "$scratch/$archive"
+curl --fail --silent --show-error --location --retry 3 "$electron_release/SHASUMS256.txt" -o "$scratch/SHASUMS256.txt"
+(cd "$scratch" && grep -E "[[:space:]]+$archive$" SHASUMS256.txt | shasum -a 256 -c)
+ditto -x -k "$scratch/$archive" "$scratch/electron"
 
-signing=(--publish never)
-if [[ -z "${CSC_LINK:-}" ]]; then
-  signing+=(-c.mac.identity=-)
-fi
-npx --no-install electron-builder --mac dmg --arm64 "${signing[@]}"
+node prepare-macos.mjs
+mkdir -p "$scratch/image" dist-mac
+app="$scratch/image/词屿.app"
+mv "$scratch/electron/Electron.app" "$app"
+plist="$app/Contents/Info.plist"
+plutil -replace CFBundleIdentifier -string com.wordisle.app "$plist"
+plutil -replace CFBundleName -string 词屿 "$plist"
+plutil -replace CFBundleDisplayName -string 词屿 "$plist"
+plutil -replace CFBundleShortVersionString -string "$version" "$plist"
+plutil -replace CFBundleVersion -string "$version" "$plist"
+plutil -replace LSMinimumSystemVersion -string 12.0 "$plist"
+plutil -replace NSMicrophoneUsageDescription -string '词屿在你使用跟读和口语练习时需要麦克风。' "$plist"
+
+mkdir -p "$app/Contents/Resources/app"
+ditto stage "$app/Contents/Resources/app"
+mv "$app/Contents/Resources/default_app.asar" "$scratch/default_app.asar"
+node -e 'const {writeFileSync}=require("node:fs");const {version,productName}=require("./package.json");writeFileSync(process.argv[1],JSON.stringify({name:"wordisle-mac",productName,version,main:"main.js"}));' "$app/Contents/Resources/app/package.json"
+
+codesign --force --deep --options runtime --entitlements build-res/entitlements.mac.plist --sign - "$app"
+ln -s /Applications "$scratch/image/Applications"
+hdiutil create -volname "词屿 $version" -srcfolder "$scratch/image" -format UDZO -ov "dist-mac/WordIsle-$version-mac-arm64.dmg"

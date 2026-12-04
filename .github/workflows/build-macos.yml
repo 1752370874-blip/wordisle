@@ -24,12 +24,6 @@ jobs:
       - name: Verify study schedules
         run: node --test scripts/verify-study-schedule.cjs scripts/verify-subtitle-cues.cjs
       - name: Build Apple silicon DMG
-        env:
-          CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
-          CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           set -o pipefail
           if ! bash desktop/macos-build/build-macos.sh 2>&1 | tee "${RUNNER_TEMP}/wordisle-build.log"; then

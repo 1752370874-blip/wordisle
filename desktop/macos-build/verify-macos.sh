@@ -15,7 +15,8 @@ cleanup() {
 trap cleanup EXIT
 hdiutil attach -nobrowse -readonly -mountpoint "$mount" "${dmg[0]}"
 app="$mount/词屿.app"
-binary="$app/Contents/MacOS/词屿"
+executable="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")"
+binary="$app/Contents/MacOS/$executable"
 test "$(lipo -archs "$binary")" = arm64
 test -L "$mount/Applications"
 codesign --verify --deep --strict --verbose=2 "$app"
