@@ -15,7 +15,7 @@ archive="electron-v$electron-darwin-arm64.zip"
 electron_release="https://github.com/electron/electron/releases/download/v$electron"
 curl --fail --silent --show-error --location --retry 3 "$electron_release/$archive" -o "$scratch/$archive"
 curl --fail --silent --show-error --location --retry 3 "$electron_release/SHASUMS256.txt" -o "$scratch/SHASUMS256.txt"
-(cd "$scratch" && grep -E "[[:space:]]+$archive$" SHASUMS256.txt | shasum -a 256 -c)
+(cd "$scratch" && awk -v archive="$archive" '$2 == "*" archive || $2 == archive' SHASUMS256.txt | shasum -a 256 -c)
 ditto -x -k "$scratch/$archive" "$scratch/electron"
 
 node prepare-macos.mjs
