@@ -90,7 +90,7 @@ for i in "${!suffixes[@]}"; do
       continue
     fi
     printf '正在下载并核对第 %s 卷…\n' "$((i+1))"
-    /usr/bin/curl --fail --show-error --location --retry 3 --continue-at - +      --output "$cached.partial" "$base/$name" || fail '下载中断。重新运行脚本可继续下载。'
+    /usr/bin/curl --fail --silent --show-error --location --retry 3 --continue-at - --output "$cached.partial" "$base/$name" || fail '下载中断。重新运行脚本可继续下载。'
     if ! verify_part "$cached.partial" "$expected"; then
       /bin/rm -f -- "$cached.partial"
       fail "第 $((i+1)) 卷校验失败。请重新运行脚本下载。"
