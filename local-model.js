@@ -32,14 +32,21 @@ function createLocalModel(root, log = function () {}, options = {}) {
     if (!fs.existsSync(runtimeFile)) throw Error('本地推理组件缺失，请重新解压词屿');
     startup = (async () => {
       runtime = await import(pathToFileURL(runtimeFile).href);
-      const useGpu = process.env.WORD_ISLE_GPU === '1';
-      llama = await runtime.getLlama({ gpu: useGpu ? 'auto' : false, build: 'never' });
+      const appleSilicon = process.platform === 'darwin' && process.arch === 'arm64';
+      const useGpu = appleSilicon || process.env.WORD_ISLE_GPU === '1';
+      llama = await runtime.getLlama({ gpu: appleSilicon ? 'metal' : useGpu ? 'auto' : false, build: 'never' });
       model = await llama.loadModel({ modelPath: path.join(modelDirectory, file), ...(useGpu ? {} : { gpuLayers: 0 }) });
       context = await model.createContext({ contextSize: 4096, sequences: options.translation ? 1 : 2, threads: Math.min(8, os.cpus().length) });
     })();
+    let failure;
     try { await startup; }
-    catch (error) { await stop(); throw error; }
+    catch (error) { failure = error; }
     finally { startup = null; }
+    if (failure) {
+      // An external stop may already be waiting for this startup to settle.
+      await stop();
+      throw failure;
+    }
   }
   async function stop() {
     clearTimeout(idleTimer);
@@ -53,7 +60,8 @@ function createLocalModel(root, log = function () {}, options = {}) {
       context = null; oralSequence = null; model = null; llama = null;
       if (oldContext) await oldContext.dispose();
       if (oldModel) await oldModel.dispose();
-      if (oldLlama) await oldLlama.dispose();
+      // getLlama caches the runtime and some versions do not expose dispose().
+      if (typeof oldLlama?.dispose === 'function') await oldLlama.dispose();
     })();
     try { await unloading; } finally { unloading = null; }
   }

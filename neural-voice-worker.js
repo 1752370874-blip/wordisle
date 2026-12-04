@@ -3,7 +3,7 @@ const {parentPort}=require('node:worker_threads'),fs=require('node:fs'),path=req
 const sherpa=require('./speech-runtime/node_modules/sherpa-onnx-node');
 const {cleanFemaleVoice}=require('./neural-voice-cleanup');
 const dir=path.join(__dirname,'models','kokoro-english');const engines=new Map();
-const {findModelDirectory}=require('./model-paths');
+const {findModelDirectory,pocketFiles}=require('./model-paths');
 let pocket,reference;
 function initialize(voice){
  const accent=voice===21?'gb':'us';
@@ -19,7 +19,7 @@ function initializePocket(){
  if(pocket)return;
  const files={lmFlow:'lm_flow.onnx',lmMain:'lm_main.int8.onnx',encoder:'encoder.onnx',decoder:'decoder.onnx',
   textConditioner:'text_conditioner.onnx',vocabJson:'vocab.json',tokenScoresJson:'token_scores.json'};
- const pocketDir=findModelDirectory(__dirname,[...Object.values(files),'alba-casual.wav'],'pocket-english');
+ const pocketDir=findModelDirectory(__dirname,pocketFiles,'pocket-english');
  if(!pocketDir)throw Error('Alba 语音包文件不完整');
  const model=Object.fromEntries(Object.entries(files).map(([key,name])=>[key,path.join(pocketDir,name)]));
  const audio=path.join(pocketDir,'alba-casual.wav');

@@ -39,3 +39,7 @@ node -e 'const {writeFileSync}=require("node:fs");const {version,productName}=re
 codesign --force --deep --options runtime --entitlements build-res/entitlements.mac.plist --sign - "$app"
 ln -s /Applications "$scratch/image/Applications"
 hdiutil create -volname "词屿 $version" -srcfolder "$scratch/image" -format UDZO -ov "dist-mac/WordIsle-$version-mac-arm64.dmg"
+
+if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+  bash verify-offline-macos.sh
+fi

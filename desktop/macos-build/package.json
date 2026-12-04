@@ -1,7 +1,7 @@
 {
   "name": "wordisle-mac",
   "productName": "词屿",
-  "version": "4.0.0",
+  "version": "4.0.1",
   "description": "词屿 · 离线英语学习",
   "author": "词屿",
   "main": "bootstrap.cjs",
