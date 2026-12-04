@@ -27,6 +27,7 @@ function youthSummaryLead(){return '<div class="youth-summary-lead"><span class=
 function youthBurst(){if(store.settings.liquidGlass===false||store.settings.youthQuiet||store.settings.youthEncouragement===false||matchMedia('(prefers-reduced-motion: reduce)').matches)return;const host=document.getElementById('youthConfetti');if(!host)return;host.replaceChildren();for(let i=0;i<12;i++){const dot=document.createElement('i');dot.style.setProperty('--x',(Math.random()*300-150)+'px');dot.style.setProperty('--y',(-50-Math.random()*120)+'px');dot.style.setProperty('--r',(Math.random()*260-130)+'deg');dot.style.background=['#D5F568','#FF7459','#75D1BF'][i%3];host.appendChild(dot)}setTimeout(()=>host.replaceChildren(),1100);}
 function youthHandleResult(word,verdict){
  if(!session)return;session.youthCombo=verdict==='good'?(session.youthCombo||0)+1:0;
+ if(STUDY_MODES.includes(session.mode)&&canSwitchStudyMode())return;
  if(store.settings.youthQuiet||store.settings.youthEncouragement===false)return;
  const messages=verdict==='good'?['记起来了！这个词又熟悉了一点。','稳稳接住，继续你的节奏。','这次努力，有了一个小小回响。']:verdict==='hard'?['有印象就是起点，看看例句，再熟悉一点。']:['没关系，我们已经知道下次要多看哪里了。','这个词值得再见一次。先看意思，再读例句。'];
  const total=(store.days[dayKey()]?.new||0)+(store.days[dayKey()]?.review||0),milestone=[5,10,20].includes(total);

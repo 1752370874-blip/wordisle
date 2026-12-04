@@ -7,6 +7,8 @@
   const MIN=60000,DAY=86400000;
   const W=[0.4072,1.1829,3.1262,15.4722,7.2102,0.5316,1.0651,0.0234,1.616,0.1544,1.0824,1.9813,0.0953,0.2975,2.2042,0.2407,2.9466,0.5034,0.6567];
   const DECAY=-0.5,FACTOR=19/81,RETENTION=0.9,MAX_INTERVAL=180;
+  const defaultShortTerm=Object.freeze({steps:Object.freeze([10,1440]),again:5,hard:10});
+  const maxSteps=6,maxStepMinutes=30*1440;
 
   function clamp(v,lo,hi){return Math.min(hi,Math.max(lo,v));}
   function retrievability(elapsedDays,stability){
@@ -57,7 +59,7 @@
     const d=clamp(5.5+(2.5-ease)*2.5+lapses*0.35,1,10);
     return {v:1,s:Math.max(0.5,prevIv),d,lastReview:Number(st.last)||0};
   }
-  function plan(st,verdict,now=Date.now()){
+  function fsrsPlan(st,verdict,now){
     st=st||{};
     const rating=verdict==='again'?1:verdict==='hard'?2:verdict==='easy'?4:3;
     const due=Number(st.due)||0;
@@ -104,5 +106,86 @@
     const curve={version:3,stage,anchor:now,lastAdvance:now};
     return {fsrs,curve,due:next,iv:interval,s:state,...(rating<=2?{chopped:false}:{})};
   }
-  return {days,minutes,labels,stageOf,plan,retrievability};
+  function normalizeCurve(value){
+    const validMinutes=n=>Number.isInteger(n)&&n>=1&&n<=maxStepMinutes;
+    if(!Array.isArray(value?.steps)||!value.steps.length||value.steps.length>maxSteps||
+      !Array.from(value.steps).every(validMinutes)||!validMinutes(value.again)||!validMinutes(value.hard))return null;
+    return {steps:[...value.steps],again:value.again,hard:value.hard};
+  }
+
+  function shortTermStep(st){
+    const step=st?.shortTerm;
+    return Number.isInteger(step)&&step>=0&&step<=maxSteps?step:null;
+  }
+  function frequency(value){
+    if(typeof value!=='number'&&(typeof value!=='string'||!value.trim()))return 100;
+    const percent=Number(value);
+    return Number.isFinite(percent)?clamp(Math.round(percent),50,200):100;
+  }
+
+  function adjustInterval(anchor,baseInterval,delay,curve){
+    delay=Math.min(MAX_INTERVAL*DAY,Math.round(delay));
+    const iv=delay/DAY;
+    return {due:anchor+delay,iv,reviewBaseInterval:baseInterval,
+      ...(curve ? {curve:{...curve,stage:stageFromInterval(iv)}} : {})};
+  }
+
+  function plan(st,verdict,now=Date.now(),percent=100,customCurve=null){
+    const next=fsrsPlan(st,verdict,now);
+    const step=shortTermStep(st);
+    const retry=verdict==='again'||verdict==='hard';
+    if(!retry&&st?.due>now&&next.due===st.due){
+      return {...next,shortTerm:step,reviewRetry:st.reviewRetry??null,
+        ...(Number.isFinite(st.reviewBaseInterval)?{reviewBaseInterval:st.reviewBaseInterval}:{})};
+    }
+    const active=customCurve||defaultShortTerm;
+    if(retry){
+      const base=defaultShortTerm[verdict]*MIN;
+      const delay=customCurve?active[verdict]*MIN:base*frequency(percent)/100;
+      return {...next,shortTerm:0,reviewRetry:verdict,...adjustInterval(now,base,delay,next.curve)};
+    }
+    const round=step??(!st?.s||st.s==='new'?0:-1);
+    const roundMinutes=active.steps[round];
+    if(roundMinutes){
+      const base=(defaultShortTerm.steps[round]??roundMinutes)*MIN;
+      const delay=customCurve?roundMinutes*MIN:base*frequency(percent)/100;
+      return {...next,shortTerm:round+1,reviewRetry:null,s:'learning',...adjustInterval(now,base,delay,next.curve)};
+    }
+    const base=next.due-now;
+    return {...next,shortTerm:null,reviewRetry:null,...adjustInterval(now,base,base*frequency(percent)/100,next.curve)};
+  }
+
+  function retune(st,percent,now=Date.now(),customCurve=null){
+    if(!st||st.s==='new'||st.chopped||!Number.isFinite(st.due)||st.due<=now)return null;
+    const previousDelay=Math.round(Number(st.iv)*DAY);
+    if(!(previousDelay>0))return null;
+    let base=Number.isFinite(st.reviewBaseInterval)&&st.reviewBaseInterval>0?st.reviewBaseInterval:previousDelay;
+    const step=shortTermStep(st);
+    const active=customCurve||defaultShortTerm;
+    let roundMinutes;
+    if(step===0){
+      const grade=st.reviewRetry||(base===defaultShortTerm.again*MIN?'again':base===defaultShortTerm.hard*MIN?'hard':null);
+      if(grade)roundMinutes=active[grade];
+    }else if(step!==null){
+      roundMinutes=active.steps[step-1];
+      if(!roundMinutes)return null;
+      base=(defaultShortTerm.steps[step-1]??roundMinutes)*MIN;
+    }
+    const delay=customCurve&&roundMinutes?roundMinutes*MIN:base*frequency(percent)/100;
+    const change=adjustInterval(st.due-previousDelay,base,delay,st.curve);
+    return change.due===st.due&&base===st.reviewBaseInterval?null:change;
+  }
+  function preview(percent=100,customCurve=null){
+    // Simulate a new word that passes each round at its scheduled time.
+    const start=DAY;
+    let time=start;
+    let state={s:'new'};
+    return (customCurve||defaultShortTerm).steps.map(()=>{
+      state=plan(state,'good',time,percent,customCurve);
+      const intervalMinutes=(state.due-time)/MIN;
+      time=state.due;
+      return {intervalMinutes,totalMinutes:(time-start)/MIN,stability:state.fsrs.s};
+    });
+  }
+  return {days,minutes,labels,stageOf,plan,retune,frequency,retrievability,preview,defaultShortTerm,normalizeCurve,maxSteps,maxStepMinutes};
 });

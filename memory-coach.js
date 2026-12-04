@@ -38,13 +38,29 @@ function memoryWeakWords(filter = 'all') {
   return memoryUnique(memoryTrackedWords().filter(w => { const skills = memoryWeakSkills(w); return filter === 'all' ? skills.length : skills.includes(filter); }).sort((a,b) => (stOf(b.key).last || 0) - (stOf(a.key).last || 0)));
 }
 function memoryHistoricalWords() { return memoryUnique(memoryTrackedWords().filter(w => stOf(w.key).bad > 0).sort((a,b) => (stOf(b.key).bad || 0) - (stOf(a.key).bad || 0) || (stOf(b.key).last || 0) - (stOf(a.key).last || 0))); }
-function memoryStartLoop(words) {
+function memoryStartLoop(words, preferred) {
+  if (ProductFlow.pending()) { ProductFlow.start(); return; }
   const count = typeof youthWarmupCount === 'function' ? youthWarmupCount() : 5;
   const picked = memoryUnique(words || buildQueue()).slice(0, count);
   if (!picked.length) { toast('今天的到期词和新词目标已完成。可以去读一篇文章，或补练薄弱项。'); return; }
-  const recognition = picked.map((w,i) => memoryWeakSkills(w)[0] === 'listening' ? 'listenChoice' : ['choice','reverse','listenChoice'][i % 3]);
-  const production = picked.map((w,i) => memoryWeakSkills(w)[0] === 'listening' ? 'dictation' : i % 3 === 2 ? 'dictation' : 'spell');
-  startSession('mixed', { words: picked.concat(picked, picked), types: picked.map(() => 'card').concat(recognition, production), memory: { words: picked, results: Object.create(null), committed: Object.create(null), retries: Object.create(null), baseLength: picked.length * 3 } });
+  const defaultMode = Object.hasOwn(PRACTICE, preferred || '') ? preferred : '';
+  const first = [], recall = [], output = [];
+  picked.forEach((word, index) => {
+    const weak = memoryWeakSkills(word)[0];
+    const known = stOf(word.key)?.s && stOf(word.key).s !== 'new';
+    const opening = defaultMode === 'sprint' ? 'card' : defaultMode ||
+      (!known ? 'card' : weak === 'listening' ? 'dictation' : weak === 'spelling' ? 'spell' : 'choice');
+    const practice = weak === 'listening' ? 'dictation' : clozeOf(word) ? 'cloze' : 'choice';
+    const production = weak === 'listening' || index % 3 === 2 ? 'dictation' : 'spell';
+    first.push(opening);
+    recall.push(practice === opening ? (practice === 'choice' ? 'spell' : 'choice') : practice);
+    output.push(recall[index] === production ? (production === 'spell' ? 'dictation' : 'spell') : production);
+  });
+  startSession('mixed', {
+    words: picked.concat(picked, picked),
+    types: first.concat(recall, output),
+    memory: { guided: true, words: picked, results: Object.create(null), committed: Object.create(null), retries: Object.create(null), baseLength: picked.length * 3 }
+  });
 }
 function memoryStartWeak() {
   const words = memoryWeakWords(memoryFilter).slice(0,10);
@@ -55,6 +71,7 @@ function memoryStartWeak() {
 }
 function memoryLoopResult(w, verdict) {
   const loop = session.memory; if (!loop) return false;
+  if (loop.guided) return guidedMemoryResult(loop, w, verdict);
   const type = typeOf(), result = loop.results[w.key] || (loop.results[w.key] = { self: null, checks: [] });
   if (type === 'card') { result.self = verdict; save(); return true; }
   const graded = session.memoryHint && verdict === 'good' ? 'hard' : verdict;
@@ -72,9 +89,50 @@ function memoryLoopResult(w, verdict) {
   }
   youthHandleResult(w, graded); return true;
 }
+function guidedMemoryResult(loop, word, verdict) {
+  const key = word.key;
+  const currentType = typeOf();
+  const isRecall = currentType !== 'card';
+  const result = loop.results[key] || (loop.results[key] = { self: null, checks: [] });
+  const grade = session.memoryHint && verdict === 'good' ? 'hard' : verdict;
+  if (isRecall) {
+    result.checks.push({ type: currentType, verdict: grade, hint: !!session.memoryHint });
+    memoryEvidence(word, grade, currentType);
+    session.total++;
+    if (grade === 'good') session.correct++;
+  } else {
+    result.self = verdict;
+  }
+
+  const outputPassed = result.checks.some(check => check.verdict === 'good' && ['spell','cloze','dictation'].includes(check.type));
+  const lateStage = session.idx >= loop.words.length * 2;
+  if ((isRecall && grade !== 'good') || (lateStage && !outputPassed)) {
+    const retries = Number(loop.retries[key]) || 0;
+    if (retries < 2) {
+      loop.retries[key] = retries + 1;
+      session.words.push(word);
+      session.types.push(isRecall ? currentType : 'spell');
+    }
+  }
+  if (lateStage && !loop.committed[key]) {
+    const overall = result.checks.some(check => check.verdict === 'again') ? 'again'
+      : !outputPassed || result.checks.length < 2 || result.checks.some(check => check.verdict === 'hard') ? 'hard' : 'good';
+    const wasNew = recordAnswer(word, overall);
+    loop.committed[key] = overall;
+    session[wasNew ? 'newCount' : 'reviewCount']++;
+  }
+  save();
+  return true;
+}
 function memoryStageHtml() {
   if (!session?.memory) return session?.memoryFocus ? '<p class="memory-stage">专项补练 · 按这个词的薄弱项出题。连续两次不看提示答对，该分项才退出待补练。</p>' : '';
   const count = session.memory.words.length, stage = session.idx >= count * 3 ? 3 : Math.floor(session.idx / count);
+  if (session.memory.guided) {
+    const stages = ['认识', '换题回想', '独立输出', '补练'];
+    const items = stages.slice(0, stage === 3 ? 4 : 3)
+      .map((label, index) => '<span' + (index === stage ? ' aria-current="step"' : '') + '>' + esc(label) + '</span>').join('');
+    return '<div class="guided-stage" aria-label="本组阶段">' + items + '</div>';
+  }
   return '<div class="memory-stage"><div class="memory-stage-steps">' + ['认识它','换个方式想起','独立写出来','再见一次'].map((s,i) => i === 3 && stage !== 3 ? '' : '<span class="' + (i === stage ? 'on' : '') + '">' + (i+1) + ' · ' + s + '</span>').join('') + '</div><p>' + ['先看发音、例句，建立自己的联系；这一步是自评。','不依赖原来的例句，试试词义回想或听辨。','先独立作答；需要时可以看提示，提示练习会单独标记。','刚才卡住的词，再给自己一次机会。'][stage] + '</p></div>';
 }
 function memoryHintHtml(w) {
@@ -94,6 +152,25 @@ function memoryHomeHtml() {
 function memoryWeakPanelHtml() {
   const all = memoryWeakWords(), words = memoryWeakWords(memoryFilter);
   return '<section class="panel memory-weak"><h3>哪里卡住，就从哪里练起</h3><p class="muted">词义、拼写、听辨分开记录；连续两次独立答对后，该分项退出待补练。旧记录没有题型信息的词先从词义练起。</p><div class="seg memory-filters">' + [['all','全部待补练'],...Object.entries(MEMORY_SKILLS)].map(([key,name]) => '<button data-memory-filter="' + key + '" aria-pressed="' + (key === memoryFilter) + '" class="' + (key === memoryFilter ? 'on' : '') + '">' + name + ' · ' + (key === 'all' ? all.length : memoryWeakWords(key).length) + '</button>').join('') + '</div><div class="memory-weak-list">' + (words.length ? words.slice(0,10).map(w => '<span><b>' + esc(w.w) + '</b><small>' + memoryWeakSkills(w).map(k => MEMORY_SKILLS[k]).join(' / ') + '</small></span>').join('') : '<p>这个分项暂时没有待补练词，按自己的节奏继续就好。</p>') + '</div><button class="btn primary" data-memory-action="weak"' + (words.length ? '' : ' disabled') + '>针对性补练 · 最多 10 词</button></section>';
+}
+function guidedSummary() {
+  const group = session.memory;
+  const agenda = reviewAgenda();
+  scheduleReviewRefresh(agenda.next);
+  const now = Date.now();
+  const words = group.words.map(word => {
+    const st = stOf(word.key);
+    const missed = group.committed[word.key] !== 'good';
+    const when = st?.due <= now ? '现在到期' : bookPlanDate(st?.due);
+    return '<li><div><b>' + esc(word.w) + '</b><span>' + esc(word.m) + '</span></div><div><small>' +
+      (missed ? '需巩固' : '本轮通过') + '</small><time>' + esc(when) + '</time></div></li>';
+  }).join('');
+  const nextGroup = agenda.due > 0 || agenda.fresh > 0 && bookPlanQuota() > 0;
+  const count = session.newCount + session.reviewCount;
+  return '<section class="panel guided-summary"><h2>本组 ' + count + ' 词已完成</h2><p>独立练习答对 ' +
+    session.correct + ' / ' + session.total + ' 次</p><h3>下次复习</h3><ul>' + words + '</ul><div class="btn-row">' +
+    (nextGroup ? '<button class="btn primary" data-product-action="next-group">继续下一组</button>' : '') +
+    '<button class="btn" data-product-action="finish">回到今日学习</button></div></section>';
 }
 function memorySummaryHtml() {
   const loop = session.memory;

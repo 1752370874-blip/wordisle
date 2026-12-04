@@ -69,5 +69,13 @@ const MotionUi=(()=>{
   document.addEventListener('compositionend',e=>{composing=false;if(pendingRender||e.target.id==='dictQuery'){if(e.target.id==='dictQuery')state.dictQ=e.target.value;pendingRender=false;requestAnimationFrame(()=>render());}});
   const scheduleNav=()=>{if(navFrame)return;navFrame=requestAnimationFrame(()=>{navFrame=0;syncNav();});};
   addEventListener('resize',scheduleNav,{passive:true});media.addEventListener('change',()=>{preferences();scheduleNav();});document.addEventListener('visibilitychange',()=>{if(document.hidden){for(const a of [...owned])stop(a);for(const run of [...detailRuns.values()])run.finish();}preferences();scheduleNav();});
-  return {allowed,before,commit,finish,preferences,deferDuringComposition,animate,syncNav,resetScroll:key=>positions.delete(key),get activeAnimations(){return owned.size;},get composing(){return composing;}};
+  function invalidate() {
+    lastHtml = null;
+    if (previous?.view === 'study') {
+      previous.ctx = context();
+      previous.revealed = !!session?.revealed;
+      previous.answered = !!session?.answered;
+    }
+  }
+  return {allowed,before,commit,finish,preferences,deferDuringComposition,animate,syncNav,invalidate,resetScroll:key=>positions.delete(key),get activeAnimations(){return owned.size;},get composing(){return composing;}};
 })();

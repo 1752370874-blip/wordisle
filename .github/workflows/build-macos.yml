@@ -1,33 +1,58 @@
-name: build-macos
+name: Build WordIsle for Apple silicon
 
 on:
+  push:
+    branches: [release/macos-arm64]
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wordisle-macos-arm64-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   mac:
-    runs-on: macos-14
+    runs-on: macos-15
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
-
-      - name: 安装安装包依赖并同步前端数据
-        run: |
-          cd desktop/installer
-          npm install --no-audit --no-fund
-          node sync.mjs
-
-      - name: 构建 macOS DMG / ZIP
-        run: |
-          cd desktop/macos-build
-          npm install --no-audit --no-fund
-          npx electron-builder --mac --x64 --arm64
-
-      - name: 上传产物
-        uses: actions/upload-artifact@v4
+          node-version: '22'
+      - name: Verify study schedules
+        run: node --test scripts/verify-study-schedule.cjs scripts/verify-subtitle-cues.cjs
+      - name: Build Apple silicon DMG
+        env:
+          CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: bash desktop/macos-build/build-macos.sh
+      - name: Verify mounted DMG and launch the app
+        run: bash desktop/macos-build/verify-macos.sh
+      - uses: actions/upload-artifact@v4
         with:
-          name: wordislemac-dmg
-          path: desktop/macos-build/dist-mac/*.dmg
+          name: wordisle-macos-arm64
+          path: desktop/macos-build/dist-mac/WordIsle-*-mac-arm64.dmg
           if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    if: github.ref == 'refs/heads/release/macos-arm64'
+    needs: mac
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: wordisle-macos-arm64
+      - name: Add the verified DMG to the existing Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release upload v4.0.0 WordIsle-4.0.0-mac-arm64.dmg --repo "$GITHUB_REPOSITORY"
