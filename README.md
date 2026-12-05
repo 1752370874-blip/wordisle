@@ -24,13 +24,13 @@
 | --- | --- | --- |
 | **[WordIsle-4.0.2-Setup-x64.exe](https://github.com/1752370874-blip/wordisle/releases/download/v4.0.2/WordIsle-4.0.2-Setup-x64.exe)** | 472 MB | **推荐**：Windows 安装包，双击按提示安装；升级自动关闭旧进程并保留本机账号与学习记录 |
 | [WordIsle-4.0.2-win-x64.zip](https://github.com/1752370874-blip/wordisle/releases/download/v4.0.2/WordIsle-4.0.2-win-x64.zip) | 493 MB | **绿色版**：解压后双击 `WordIsle.exe`，不写安装记录 |
-| **[macOS Apple 芯片版 DMG](https://github.com/1752370874-blip/wordisle/releases/download/v4.0.2/WordIsle-4.0.2-mac-arm64.dmg)** | 见发布页 | 4.0.2，macOS 12 及以上，打开 DMG 后把「词屿」拖到「应用程序」 |
+| [macOS Apple 芯片测试 DMG](https://github.com/1752370874-blip/wordisle/releases/download/v4.0.2/WordIsle-4.0.2-mac-arm64.dmg) | 约 270 MB | 4.0.2，macOS 12 及以上，当前仅供开发测试 |
 
 **安装版**：双击安装包 → 选择安装位置（默认 `%LOCALAPPDATA%\Programs\WordIsle`）→ 打开词屿 → 注册本机账号。安装包与绿色版已内置全部词书、全文数据、断句与轻量语音 / 翻译模型，核心功能完全离线。
 
 **绿色版**：解压到任意目录（例如 `D:\词屿体验版`）→ 双击 `WordIsle.exe`。请保留整个文件夹，本地模型和运行组件都在 `resources` 里。
 
-**macOS**：现提供 M 系列版。芯片型号可以在「关于本机」查看。DMG 尚未通过 Apple 公证，系统首次打开时可能显示开发者验证提示。
+**macOS**：当前 Apple 芯片版是测试包。macOS 能识别并校验其中的应用包，但 Gatekeeper 会拒绝当前的临时签名。正式签名和公证完成后将更新下载入口。
 
 ## 离线增强包
 
