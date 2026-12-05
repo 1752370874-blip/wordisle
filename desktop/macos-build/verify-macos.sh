@@ -13,7 +13,11 @@ cleanup() {
   hdiutil detach "$mount" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
-hdiutil attach -nobrowse -readonly -mountpoint "$mount" "${dmg[0]}"
+for attempt in 1 2 3 4 5; do
+  if hdiutil attach -nobrowse -readonly -mountpoint "$mount" "${dmg[0]}"; then break; fi
+  if [[ "$attempt" == 5 ]]; then exit 1; fi
+  sleep 3
+done
 mkdir "$scratch/Applications"
 app="$scratch/Applications/词屿.app"
 ditto "$mount/词屿.app" "$app"

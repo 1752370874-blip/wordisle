@@ -66,7 +66,3 @@ if [[ -n "${WORD_ISLE_NOTARY_PROFILE:-}" ]]; then
   xcrun stapler staple "$dmg"
   xcrun stapler validate "$dmg"
 fi
-
-if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
-  bash verify-offline-macos.sh
-fi

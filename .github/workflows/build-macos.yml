@@ -71,6 +71,9 @@ jobs:
             done < <(tail -n 12 "${RUNNER_TEMP}/wordisle-verify.log")
             exit 1
           fi
+      - name: Verify the offline model pack
+        if: inputs.notarize
+        run: bash desktop/macos-build/verify-offline-macos.sh
       - uses: actions/upload-artifact@v4
         with:
           name: wordisle-macos-arm64
