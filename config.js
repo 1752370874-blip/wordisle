@@ -1,16 +1,16 @@
 // 词屿官网配置：部署前只需要改这里
-// 主包、绿色版与离线增强包统一由 GitHub Releases 分发，链接用 latest/download 固定直链，
+// 主包、绿色版与离线增强包统一由 GitHub Releases 分发，安装包使用明确的版本链接，
 // 以后发新版本时改这里的文件名即可（网站正文里的体积文字同步改一下）。
 window.SITE_CONFIG = {
-  version: '4.0.0',
+  version: '4.0.2',
 
-  // Windows 安装包（推荐，GitHub Releases 的 latest/download 固定链接）
-  installDownload: 'https://github.com/1752370874-blip/wordisle/releases/latest/download/WordIsle-4.0.0-Setup-x64.exe',
-  installSize: '450 MB',
+  // Windows 安装包（推荐，GitHub Releases 版本直链）
+  installDownload: 'https://github.com/1752370874-blip/wordisle/releases/download/v4.0.2/WordIsle-4.0.2-Setup-x64.exe',
+  installSize: '472 MB',
 
   // Windows 绿色版（解压即用）
-  winDownload: 'https://github.com/1752370874-blip/wordisle/releases/latest/download/WordIsle-4.0.0-win-x64.zip',
-  winSize: '484 MB',
+  winDownload: 'https://github.com/1752370874-blip/wordisle/releases/download/v4.0.2/WordIsle-4.0.2-win-x64.zip',
+  winSize: '493 MB',
 
   // 可选离线增强包：GitHub 单文件上限 2 GB，按 1.5 GB 分卷上传，需要集齐全部 3 卷（通用模型包沿用 v3.9.56-preview 托管）
   enhance: {
@@ -27,7 +27,7 @@ window.SITE_CONFIG = {
   winDownloadFallback: 'https://github.com/1752370874-blip/wordisle/releases/latest',
 
   // Apple 芯片版 DMG
-  macDownload: 'https://github.com/1752370874-blip/wordisle/releases/download/v4.0.1-mac/WordIsle-4.0.1-mac-arm64.dmg',
+  macDownload: 'https://github.com/1752370874-blip/wordisle/releases/download/v4.0.2/WordIsle-4.0.2-mac-arm64.dmg',
 
   // GitHub 仓库
   github: 'https://github.com/1752370874-blip/wordisle',
