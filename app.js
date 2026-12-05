@@ -39,7 +39,7 @@ function isTyping(el) {
 }
 
 /* ---------------- 存储 ---------------- */
-const DEFAULTS = { networkEnhanced: false, localAccent: 'us', answerSounds: true, answerSoundVolume: 0.35, dailyNew: 20, reviewFrequency: 100, reviewCurve: null, autoSpeak: true, direction: 'en2zh', deckIds: ['cet4'], practice: 'card', ttsSource: 'youdao-us', ttsRate: 1, ttsSentenceSource: 'baidu', ttsMsVoice: 'en-US-AriaNeural', liquidGlass: true, bg: null, autoUpdate: false, updateSeen: '', aiEndpoint: '', aiModel: '', translationMode: 'model', aiCompanionMode: 'model' };
+const DEFAULTS = { networkEnhanced: false, localAccent: 'us', answerSounds: true, answerSoundVolume: 0.35, dailyNew: 20, autoSpeak: true, direction: 'en2zh', deckIds: ['cet4'], practice: 'card', ttsSource: 'youdao-us', ttsRate: 1, ttsSentenceSource: 'baidu', ttsMsVoice: 'en-US-AriaNeural', liquidGlass: true, bg: null, autoUpdate: false, updateSeen: '', aiEndpoint: '', aiModel: '', translationMode: 'model', aiCompanionMode: 'model' };
 // 网页版把背景图单独存一个键，避免每次自动保存都重新序列化几 MB 的 data URL
 const BG_DATA_KEY = 'wordisle.bgdata';
 
@@ -254,41 +254,33 @@ function poolWords(decks) {
 function allPool() { return poolWords(allDecks()); }
 
 /* ---------------- 例句填空 ---------------- */
-function exampleTargets(w) {
-  if (!w?.e || !w.w) return [];
-  const base = norm(w.w);
-  const forms = String(window.WordIsleForms?.[base] || '').match(/[a-z]+(?:['’-][a-z]+)*/gi) || [];
-  const terms = Array.from(new Set([base, ...forms.map(norm)])).sort((a, b) => b.length - a.length);
-  const pattern = terms.map(term => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/'/g, "['’]").replace(/ +/g, '\\s+')).join('|');
-  return Array.from(w.e.matchAll(new RegExp("(?<![a-z0-9'’])(?:" + pattern + ")(?![a-z0-9'’])", 'gi')));
-}
 function clozeOf(w) {
-  const matches = exampleTargets(w);
-  return matches.length ? { hit: matches[0][0], matches } : null;
+  if (!w.e) return null;
+  const base = String(w.w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp('\\b(' + base + '[a-z]{0,4})\\b', 'i');
+  const m = String(w.e).match(re);
+  if (!m) return null;
+  return { before: w.e.slice(0, m.index), hit: m[0], after: w.e.slice(m.index + m[0].length) };
 }
-function clozeSentence(w, c = clozeOf(w)) {
+function clozeSentence(w) {
+  const c = clozeOf(w);
   if (!c) return '（这个词没有可挖空的例句）';
-  return markStudyExample(w.e, c.matches, () => '<i class="blank" aria-label="空格">____</i>');
-}
-function markStudyExample(sentence, matches, format) {
-  let result = '';
-  let offset = 0;
-  for (const match of matches) {
-    result += esc(sentence.slice(offset, match.index)) + format(esc(match[0]));
-    offset = match.index + match[0].length;
-  }
-  return result + esc(sentence.slice(offset));
+  return esc(c.before) + '<i class="blank">____</i>' + esc(c.after);
 }
 // 例句提示：词挖空，放在单词下面（不直接泄露答案）
 function exampleClue(w) {
   if (!w || !w.e) return '';
-  const cloze = clozeOf(w);
-  return cloze ? '<div class="example clue"><span class="clue-label">例句</span>' + clozeSentence(w, cloze) + '</div>' : '';
+  if (!clozeOf(w)) return '';
+  return '<div class="example clue"><span class="clue-label">例句</span>' + clozeSentence(w) + '</div>';
 }
 // 完整例句（答完/翻面后显示，可朗读；目标词加粗标出）
 function exampleFull(w) {
   if (!w || !w.e) return '';
-  const sentence = markStudyExample(w.e, exampleTargets(w), word => '<b class="eg-word">' + word + '</b>');
+  const escW = String(w.w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  let sentence = esc(w.e);
+  try {
+    sentence = sentence.replace(new RegExp('\\b(' + escW + '[a-z]{0,4})\\b', 'gi'), '<b class="eg-word">$1</b>');
+  } catch (e) { /* 忽略 */ }
   return '<div class="example">' + sentence +
     ' <button class="icon-btn" style="width:24px;height:24px;font-size:11px;vertical-align:1px" data-act="speak" data-text="' + esc(w.e) + '" title="朗读例句">🔊</button></div>';
 }
@@ -346,7 +338,7 @@ function recordAnswer(word, verdict) {
   const st = ensureSt(word.key);
   const wasNew = st.s === 'new';
   const now = Date.now();
-  const planned = WordIsleCurve.plan(st, verdict, now, store.settings.reviewFrequency, store.settings.reviewCurve);
+  const planned = WordIsleCurve.plan(st, verdict, now);
   const rec = dayRec();
   st.reps = (st.reps || 0) + 1;
   st.last = now;
@@ -433,9 +425,9 @@ function splitForTts(text, limit) {
 function isSingleWord(text) {
   return /^[A-Za-z][A-Za-z'’.-]*(?: [A-Za-z][A-Za-z'’.-]*){0,2}$/.test(String(text || '').trim());
 }
-function pickVoice(localOnly = false) {
+function pickVoice() {
   const locale = store.settings.localAccent === 'gb' ? 'en-GB' : 'en-US';
-  if (localOnly || !store.settings.networkEnhanced) return voices.find(voice=>voice.localService&&voice.lang===locale)||voices.find(voice=>voice.localService&&/^en/i.test(voice.lang));
+  if (!store.settings.networkEnhanced) return voices.find(voice=>voice.localService&&voice.lang===locale)||voices.find(voice=>voice.localService&&/^en/i.test(voice.lang));
   const preferred = /(Aria|Jenny|Guy|Sonia|Natural|Neural|Google|Microsoft.*English)/i;
   let v = null;
   for (let i = 0; i < voices.length; i++) { if (/^en[-_]/i.test(voices[i].lang) && preferred.test(voices[i].name)) { v = voices[i]; break; } }
@@ -443,25 +435,20 @@ function pickVoice(localOnly = false) {
   if (!v) for (let i = 0; i < voices.length; i++) { if (/^en/i.test(voices[i].lang)) { v = voices[i]; break; } }
   return v;
 }
-function speakSystem(text, rate, done, { localOnly = false, onUnavailable } = {}) {
-  function unavailable(message) {
-    (onUnavailable || toast)(message);
-    done?.();
-  }
-  if (!('speechSynthesis' in window)) { unavailable('当前环境不支持系统语音'); return; }
+function speakSystem(text, rate, done) {
+  if (!('speechSynthesis' in window)) { toast('当前环境不支持系统语音'); done?.(); return; }
   try {
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(String(text));
     u.lang = store.settings.localAccent === 'gb' ? 'en-GB' : 'en-US';
     u.rate = rate || 0.95;
     u.pitch = 1;
-    const v = pickVoice(localOnly);
+    const v = pickVoice();
     if (v) u.voice = v;
-    else if (localOnly || !store.settings.networkEnhanced) { unavailable('系统尚未安装离线英语语音'); return; }
-    if (done) u.onend = done;
-    u.onerror = onUnavailable ? () => unavailable('系统语音播放失败，请重试。') : done || null;
+    else if (!store.settings.networkEnhanced) { toast('Windows 尚未安装离线英语语音'); done?.(); return; }
+    if (done) u.onend = u.onerror = done;
     window.speechSynthesis.speak(u);
-  } catch (e) { unavailable('朗读失败：' + (e.message || '未知错误')); }
+  } catch (e) { toast('朗读失败：' + (e.message || '未知错误')); done?.(); }
 }
 function youdaoUrl(text, type) {
   return 'https://dict.youdao.com/dictvoice?type=' + type + '&audio=' + encodeURIComponent(text);
@@ -573,23 +560,19 @@ function speakBaidu(text, rate) {
   }
   next();
 }
-async function localVoiceSource(text, speed, accent=store.settings.localAccent) {
-  const result = await window.wordIsle?.neuralVoice?.({ text, speed, voice: accent === 'gb' ? 21 : 3 });
-  return result?.ok ? (result.audioBytes || result.audio) : null;
+function localVoiceSource(text, speed, accent=store.settings.localAccent) {
+  return window.wordIsle.neuralVoice({text, speed, voice:accent==='gb'?21:3}).then(result=>result.ok?(result.audioBytes||result.audio):null);
 }
 
-function speak(text, rate, { localOnly = false, onUnavailable } = {}) {
+function speak(text, rate) {
   text = String(text || '').trim();
   if (!text) return;
   if (reader.playing) readerStop(true);
   const speed = clamp(Number(rate) || Number(store.settings.ttsRate) || 1, 0.5, 2);
-  if (localOnly || !store.settings.networkEnhanced) {
+  if (!store.settings.networkEnhanced) {
     stopSpeak();
     const token=speakToken;
-    playAudioFrom(localVoiceSource(text, speed), speed, {
-      still: () => token === speakToken,
-      failed: () => speakSystem(text, speed, undefined, { localOnly, onUnavailable })
-    });
+    playAudioFrom(localVoiceSource(text,speed),speed,{still:()=>token===speakToken,failed:()=>speakSystem(text,speed)});
     return;
   }
   const sentenceSrc = SENTENCE_SOURCES[store.settings.ttsSentenceSource] ? store.settings.ttsSentenceSource : 'baidu';
@@ -824,7 +807,6 @@ const VIEW_META = {
   study: { title: '学习', sub: '按真实记忆情况自评，算法决定下次出现时间' },
   decks: { title: '词书广场', sub: '选择要背的词库，也可以导入自己的词表' },
   readings: { title: '外刊阅读', sub: '分级选文 · 同页精读 · 读过的每一点都算数' },
-  subtitles: { title: '本地字幕精听', sub: '逐句听原声，收藏想继续练的词。视频和字幕由本机直接读取。' },
   dict: { title: '查词', sub: '离线约 77 万词条 · 中英互查 · 可加入生词本' },
   listen: { title: '实时听译', sub: '听英语，看英文，再读中文译文' },
   companion: { title: 'AI 伴学', sub: '带着资料提问，解释难句，检验理解' },
@@ -836,28 +818,29 @@ const VIEW_META = {
 };
 
 const PRACTICE = {
+  smart: { title: '智能记忆', sub: '按掌握度自动融合语境唤醒、四选一与可选拼写' },
+  painless: { title: '无痛速刷', sub: '音节拆解 + 渐进例句提示 + 一键直过，全程免打字' },
   card: { title: '翻卡记忆', sub: '看词想意思，再按真实情况自评' },
-  choice: { title: '四选一', sub: '快速辨认，练反应速度' },
+  choice: { title: '选义强化', sub: '快速四选一辨认，建立词义反射' },
   cloze: { title: '例句填空', sub: '把例句里挖掉的词补回来' },
-  spell: { title: '拼写', sub: '看中文，把英文敲出来' },
+  spell: { title: '语境拼写', sub: '字母槽实时反馈，练就扎实拼写' },
   dictation: { title: '听写', sub: '只听发音，拼出单词' },
   listenChoice: { title: '听音选义', sub: '播放发音后选择释义' },
   sprint: { title: '极速刷词', sub: '隐藏释义，快速逐词回忆' }
 };
-const STUDY_MODES = ['card', 'choice', 'cloze', 'spell', 'dictation'];
 
 const state = { view: 'home', deckId: null, q: '', readingId: null, readingCat: '全部', showZh: false, readingAnswers: {}, news: [], newsUpdatedAt: '', newsLoading: false, dictPop: null, dictQ: '', dictWord: null, dictLoading: false, update: null, updateChecking: false, appVersion: '', appInfoError: false };
 let session = null;
 
 /* ---------------- 渲染 ---------------- */
 function go(view, patch) {
+  clearAutoAdvance();
+  if (view !== state.view && window.LiquidHarmonyFX?.transitioning) window.LiquidHarmonyFX.flushTransition();
   if(view!==state.view){
     if(state.view==='study'||state.view==='dict')stopSpeak();
     StudyTools.limit(view);
   }
   if (state.view === 'readings' && view !== 'readings') ReadingClub.leaving();
-  if (state.view === 'subtitles' && view !== 'subtitles') SubtitlePractice.leave();
-  if (state.view !== view) ContextPractice.close();
   ProductFlow.capture();
   const changed = state.view !== view;
   if (state.view === 'companion') sourceCollectDraft();
@@ -884,7 +867,7 @@ function render() {
   for (let i = 0; i < navBtns.length; i++) {
     navBtns[i].classList.toggle('on', navBtns[i].dataset.nav === state.view);
   }
-  const views = { home: viewHome, study: viewStudy, decks: viewDecks, readings: viewReadings, subtitles: SubtitlePractice.view, dict: viewDict, listen: viewListening, companion: viewCompanion, oral: OralCoach.view, textmap: viewTextMap, wrong: viewWrong, stats: viewStats, settings: viewSettings };
+  const views = { home: viewHome, study: viewStudy, decks: viewDecks, readings: viewReadings, dict: viewDict, listen: viewListening, companion: viewCompanion, oral: OralCoach.view, textmap: viewTextMap, wrong: viewWrong, stats: viewStats, settings: viewSettings };
   const fn = views[state.view] || viewHome;
   const viewEl = $('#view');
   viewEl.dataset.view = state.view;
@@ -910,12 +893,11 @@ function render() {
   ProductFlow.sync();
   MotionUi.finish(motionSnapshot);
   ReadingClub.sync();
-  SubtitlePractice.sync();
   renderPoolCache = null;
   renderInProgress = false;
 }
 
-const NAV_ORDER = ['home', 'decks', 'readings', 'subtitles', 'dict', 'listen', 'companion', 'textmap', 'wrong', 'stats', 'settings'];
+const NAV_ORDER = ['home', 'decks', 'readings', 'dict', 'listen', 'companion', 'textmap', 'wrong', 'stats', 'settings'];
 
 // 文章仅保存在本次运行的内存中，不参与同步、备份或网络请求。
 let mapText = '';
@@ -994,28 +976,16 @@ function rollTitle(dir) {
 }
 
 function afterRender() {
-  const curvePlot = $('#reviewCurveGraph canvas');
-  if (curvePlot && !curvePlot.dataset.drawn) drawReviewCurve(curvePlot, WordIsleCurve.preview(store.settings.reviewFrequency, store.settings.reviewCurve));
   if (state.view === 'readings' && state.readingId && reader.readingId === state.readingId) updateReaderUI(true);
   if (state.view !== 'study' || !session) return;
   const input = $('#answer');
   if (input && !input.disabled && (!isTyping(document.activeElement) || document.activeElement===input)) input.focus({preventScroll:true});
   const w = currentWord();
-  if (!w || session.answered || session.revealed || store.settings.youthQuiet) return;
-  const mode = typeOf();
-  const listening = mode === 'dictation' || mode === 'listenChoice';
-  if (!listening && !(mode === 'card' && store.settings.autoSpeak)) return;
-  const active = session;
-  const tag = w.key + '#' + active.idx + '#' + mode;
-  if (active.spokeTag === tag) return;
-  active.spokeTag = tag;
-  const token = speakToken;
-  requestAnimationFrame(() => {
-    if (state.view === 'study' && session === active && active.spokeTag === tag && speakToken === token &&
-        currentWord() === w && typeOf() === mode && !active.answered && !active.revealed && !store.settings.youthQuiet) {
-      speak(w.w, listening ? 0.9 : 0.95);
-    }
-  });
+  if (!w) return;
+  const tag = w.key + '#' + session.idx;
+  if (session.spokeTag === tag) return;
+  if (['dictation','listenChoice'].includes(typeOf()) && !store.settings.youthQuiet) { session.spokeTag = tag; speak(w.w, 0.9); }
+  else if (typeOf() === 'card' && store.settings.autoSpeak && !store.settings.youthQuiet && !session.revealed) { session.spokeTag = tag; speak(w.w, 0.95); }
 }
 
 function renderChrome() {
@@ -1044,335 +1014,15 @@ function renderChrome() {
 }
 
 /* ---------------- 首页 ---------------- */
-let reviewAgendaTimer = 0;
-function reviewAgenda(pool = poolWords(), now = Date.now()) {
-  const tomorrow = new Date(now);
-  tomorrow.setHours(24, 0, 0, 0);
-  const agenda = { due: 0, laterToday: 0, next: Infinity, fresh: 0 };
-  for (const word of pool) {
-    const st = stOf(word.key);
-    if (!st || st.s === 'new') { agenda.fresh++; continue; }
-    const time = Number(st.due) || 0;
-    if (time <= now) { agenda.due++; continue; }
-    if (time < +tomorrow) agenda.laterToday++;
-    agenda.next = Math.min(agenda.next, time);
-  }
-  return agenda;
-}
-
-function scheduleReviewRefresh(next) {
-  clearTimeout(reviewAgendaTimer);
-  if (!Number.isFinite(next) || next <= Date.now()) return;
-  const view = state.view;
-  reviewAgendaTimer = setTimeout(() => {
-    if (state.view === view) render();
-  }, Math.min(next - Date.now() + 30, 2147483647));
-}
-
-function reviewAgendaHtml(agenda, withButton = false) {
-  scheduleReviewRefresh(agenda.next);
-  const next = Number.isFinite(agenda.next) ? bookPlanDate(agenda.next) : '暂无';
-  return '<section class="panel review-agenda"><div><h3>复习安排</h3><p>到期 ' + agenda.due +
-    ' 词 · 今天稍后 ' + agenda.laterToday + ' 词</p><p class="muted">下批到期 ' + esc(next) + '</p></div>' +
-    (withButton ? '<button class="btn primary" data-product-action="review"' + (agenda.due ? '' : ' disabled') + '>复习到期词</button>' : '') +
-    reviewCurveHtml() + reviewFrequencyHtml() + '</section>';
-}
-
-const REVIEW_FREQUENCIES = [[75,'更频繁'],[100,'标准'],[150,'更轻松']];
-const REVIEW_UNITS = [[1,'分钟'],[60,'小时'],[1440,'天']];
-
-function formatCurveTime(minutes) {
-  let seconds = Math.round(minutes * 60);
-  const parts = [];
-  for (const [size, label] of [[86400, '天'], [3600, '小时'], [60, '分'], [1, '秒']]) {
-    const value = Math.floor(seconds / size);
-    if (value) parts.push(value + ' ' + label);
-    seconds %= size;
-  }
-  return parts.join(' ');
-}
-
-function reviewCurveFloor(points) {
-  const lowest = Math.min(...points.map(({intervalMinutes, stability}) =>
-    WordIsleCurve.retrievability(intervalMinutes/1440, stability)));
-  return Math.min(90, Math.floor(lowest*10)*10);
-}
-
-function reviewCurvePreviewHtml(points) {
-  const floor = reviewCurveFloor(points);
-  return `<figure class="review-curve-preview">
-    <figcaption>预计回想率 <span>新词每轮按时通过的示例</span></figcaption>
-    <div class="review-curve-plot" aria-hidden="true">
-      <div class="review-curve-axis"><span>100%</span><span>${(100+floor)/2}%</span><span>${floor}%</span></div>
-      <div class="review-curve-grid">
-        <canvas width="840" height="220"></canvas>
-        <div class="review-curve-ticks"><span>初学</span>${points.map((_, index) =>
-          `<span style="--position:${(index+1)/points.length*100}%">${index+1}</span>`).join('')}</div>
-      </div>
-    </div>
-    <p class="review-curve-key"><i aria-hidden="true"></i>复习前的估计值<span>轮次等距 · 纵轴随数据缩放</span></p>
-    <ol class="review-curve-rounds" aria-label="各轮复习时间">
-      ${points.map(({intervalMinutes, totalMinutes, stability}, index) =>
-        `<li><span>第 ${index+1} 轮</span><b>初学后 ${formatCurveTime(totalMinutes)}</b>
-          ${index ? `<small>距上轮 ${formatCurveTime(intervalMinutes)}</small>` : ''}
-          <small>预计回想 ${Math.round(WordIsleCurve.retrievability(intervalMinutes/1440, stability)*100)}%</small>
-        </li>`).join('')}
-    </ol>
-  </figure>`;
-}
-
-function drawReviewCurve(canvas, points) {
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-  const width = canvas.width;
-  const height = canvas.height;
-  const inset = 10;
-  const floor = reviewCurveFloor(points)/100;
-  const xAt = round => inset + (width - 2*inset)*round/points.length;
-  const yAt = recall => inset + (height - 2*inset)*(1-recall)/(1-floor);
-  const accent = getComputedStyle(canvas).getPropertyValue('--accent').trim() || '#17695e';
-  ctx.clearRect(0, 0, width, height);
-  ctx.strokeStyle = ctx.fillStyle = accent;
-  ctx.lineWidth = 4;
-  ctx.lineJoin = ctx.lineCap = 'round';
-  for (const [index, {intervalMinutes, stability}] of points.entries()) {
-    const end = xAt(index+1);
-    const recall = fraction => WordIsleCurve.retrievability(intervalMinutes*fraction/1440, stability);
-    const bottom = yAt(recall(1));
-    ctx.beginPath();
-    ctx.moveTo(xAt(index), yAt(1));
-    for (let sample = 1; sample <= 40; sample++) {
-      const fraction = sample / 40;
-      ctx.lineTo(xAt(index+fraction), yAt(recall(fraction)));
-    }
-    ctx.stroke();
-    ctx.setLineDash([6, 7]);
-    ctx.globalAlpha = .58;
-    ctx.beginPath();
-    ctx.moveTo(end, bottom);
-    ctx.lineTo(end, yAt(1));
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.globalAlpha = 1;
-    ctx.beginPath();
-    ctx.arc(end, bottom, 6, 0, 2*Math.PI);
-    ctx.fill();
-  }
-  canvas.dataset.drawn = 'true';
-}
-
-function reviewCurveHtml() {
-  const custom = store.settings.reviewCurve;
-  const points = WordIsleCurve.preview(store.settings.reviewFrequency, custom);
-  return `<div class="review-curve-section">
-    <div class="review-curve-line">
-      <h4>遗忘曲线 <small>${custom ? '自定义' : '智能'}</small></h4>
-      <button class="btn small" type="button" data-review-curve="open" id="reviewCurveOpen">调整曲线</button>
-    </div>
-    <div id="reviewCurveGraph">${reviewCurvePreviewHtml(points)}</div>
-  </div>`;
-}
-
-function reviewFrequencyHtml() {
-  const current = WordIsleCurve.frequency(store.settings.reviewFrequency);
-  const title = REVIEW_FREQUENCIES.find(([value]) => value === current)?.[1] || '自定义';
-  const custom = store.settings.reviewCurve;
-  const example = custom ? '自定义节点按你填写的时间执行。这里的比例用于后续智能复习。' :
-    `新词首次通过后约 ${current / 10} 分钟再练，通过后约 ${Math.round(current * 2.4) / 10} 小时再练。`;
-  const buttons = REVIEW_FREQUENCIES.map(([value, label]) =>
-    `<button type="button" data-review-frequency="${value}" aria-pressed="${current === value}">${label}</button>`).join('');
-  return `<details class="review-frequency" id="reviewFrequencyControl">
-    <summary>复习频率 · ${title}${title === '自定义' ? ` ${current}%` : ''}</summary>
-    <div class="review-frequency-options" role="group" aria-label="复习频率预设">${buttons}</div>
-    <form id="reviewFrequencyForm">
-      <label for="reviewInterval">自定义为标准间隔的</label>
-      <input type="number" id="reviewInterval" inputmode="numeric" min="50" max="200" step="1" required value="${current}">
-      <span>%</span>
-      <button class="btn small" type="submit">应用</button>
-    </form>
-    <p class="muted" id="reviewFrequencyExample">${example}</p>
-    <p class="muted">比例越小，复习越频繁。调整会重算尚未到期的词。</p>
-  </details>`;
-}
-
-function updateReviewSchedule(percent, curve) {
-  store.settings.reviewFrequency = percent;
-  store.settings.reviewCurve = curve;
-  const now = Date.now();
-  for (const record of Object.values(store.words)) {
-    const change = WordIsleCurve.retune(record, percent, now, curve);
-    if (change) Object.assign(record, change);
-  }
-  bookInvalidateProgress();
-  save();
-  render();
-}
-
-function setReviewFrequency(percent) {
-  const next = WordIsleCurve.frequency(percent);
-  if (next === store.settings.reviewFrequency) return;
-  updateReviewSchedule(next, store.settings.reviewCurve);
-  toast('复习间隔已设为标准的 ' + next + '%');
-}
-
-function reviewCurveField(key, label, minutes) {
-  const [unit] = REVIEW_UNITS.findLast(([size]) => minutes % size === 0);
-  return `<div class="review-curve-field" data-curve-field="${key}">
-    <label for="curve-${key}">${label}</label>
-    <div class="review-curve-inputs">
-      <input id="curve-${key}" type="number" inputmode="numeric" min="1" step="1" required value="${minutes / unit}">
-      <select aria-label="${label}的时间单位">${REVIEW_UNITS.map(([size, text]) =>
-        `<option value="${size}"${size === unit ? ' selected' : ''}>${text}</option>`).join('')}</select>
-    </div>
-  </div>`;
-}
-
-function openReviewCurve() {
-  const { defaultShortTerm, maxSteps, maxStepMinutes } = WordIsleCurve;
-  const initial = store.settings.reviewCurve || defaultShortTerm;
-  const dialog = document.createElement('dialog');
-  dialog.className = 'review-curve-dialog';
-  dialog.setAttribute('aria-labelledby', 'reviewCurveTitle');
-  dialog.innerHTML = `<form>
-    <header><h3 id="reviewCurveTitle">调整遗忘曲线</h3><button class="btn ghost small" type="button" data-curve-close>取消</button></header>
-    <p class="muted">按输入值实时预览。每个间隔从上一次通过练习开始计时，通过最后一轮后进入智能复习。</p>
-    <div class="review-curve-editor">
-    <section class="review-curve-live" aria-label="保存前的曲线预览" data-curve-preview></section>
-    <div class="review-curve-fields">
-    <fieldset><legend>通过后的复习间隔</legend>
-      <div data-curve-steps></div>
-      <div class="btn-row">
-        <button class="btn small" type="button" data-curve-add>添加一轮</button>
-        <button class="btn small ghost" type="button" data-curve-remove>移除最后一轮</button>
-      </div>
-    </fieldset>
-    <fieldset><legend>补练间隔</legend>
-      ${reviewCurveField('again','忘记后',initial.again)}
-      ${reviewCurveField('hard','模糊后',initial.hard)}
-    </fieldset>
-    </div>
-    </div>
-    <p class="muted">每轮可设 1 分钟至 30 天。保存后会更新尚未到期、仍有对应轮次的词。</p>
-    <footer><button class="btn small ghost" type="button" data-curve-reset>恢复智能曲线</button>
-      <button class="btn primary small" type="submit">保存曲线</button></footer>
-  </form>`;
-  const steps = dialog.querySelector('[data-curve-steps]');
-  const preview = dialog.querySelector('[data-curve-preview]');
-  const add = dialog.querySelector('[data-curve-add]');
-  const remove = dialog.querySelector('[data-curve-remove]');
-  const reset = dialog.querySelector('[data-curve-reset]');
-  reset.disabled = !store.settings.reviewCurve;
-  function refreshButtons() {
-    add.disabled = steps.childElementCount >= maxSteps;
-    remove.disabled = steps.childElementCount <= 1;
-  }
-  function appendStep(minutes) {
-    const round = steps.childElementCount + 1;
-    steps.insertAdjacentHTML('beforeend', reviewCurveField('round-' + round, '第 ' + round + ' 轮', minutes));
-    refreshButtons();
-  }
-  function readMinutes(field) {
-    return field.querySelector('input').valueAsNumber * Number(field.querySelector('select').value);
-  }
-  function refreshPreview() {
-    const intervals = Array.from(steps.children, readMinutes);
-    const curve = WordIsleCurve.normalizeCurve({steps:intervals, again:initial.again, hard:initial.hard});
-    if (!curve) {
-      preview.innerHTML = '<p class="muted" role="status">每轮填入 1 分钟至 30 天，即可预览曲线。</p>';
-      return;
-    }
-    const points = WordIsleCurve.preview(100, curve);
-    preview.innerHTML = reviewCurvePreviewHtml(points);
-    drawReviewCurve(preview.querySelector('canvas'), points);
-  }
-  initial.steps.forEach(appendStep);
-  refreshPreview();
-  add.addEventListener('click', () => {
-    appendStep(defaultShortTerm.steps[steps.childElementCount] || 1440);
-    refreshPreview();
-    steps.lastElementChild.querySelector('input').focus();
-  });
-  remove.addEventListener('click', () => {
-    steps.lastElementChild.remove();
-    refreshButtons();
-    refreshPreview();
-    steps.lastElementChild.querySelector('input').focus();
-  });
-  function closeDialog() {
-    dialog.close();
-    dialog.remove();
-    document.getElementById('reviewCurveOpen')?.focus({preventScroll:true});
-  }
-  dialog.querySelector('[data-curve-close]').addEventListener('click', closeDialog);
-  dialog.addEventListener('cancel', event => {
-    event.preventDefault();
-    closeDialog();
-  });
-  reset.addEventListener('click', () => {
-    closeDialog();
-    updateReviewSchedule(store.settings.reviewFrequency, null);
-    toast('已恢复智能复习曲线');
-  });
-  // Changing either part of the interval clears a previous unit-dependent validation error.
-  dialog.addEventListener('input', event => {
-    event.target.closest('[data-curve-field]')?.querySelector('input').setCustomValidity('');
-    if (steps.contains(event.target)) refreshPreview();
-  });
-  dialog.querySelector('form').addEventListener('submit', event => {
-    event.preventDefault();
-    const minutes = {};
-    for (const field of dialog.querySelectorAll('[data-curve-field]')) {
-      const input = field.querySelector('input');
-      const value = readMinutes(field);
-      if (value > maxStepMinutes) {
-        input.setCustomValidity('每轮最多 30 天，请缩短间隔。');
-        input.reportValidity();
-        return;
-      }
-      minutes[field.dataset.curveField] = value;
-    }
-    const curve = WordIsleCurve.normalizeCurve({
-      steps: Array.from(steps.children, row => minutes[row.dataset.curveField]),
-      again:minutes.again, hard:minutes.hard
-    });
-    if (!curve) return;
-    closeDialog();
-    updateReviewSchedule(store.settings.reviewFrequency, curve);
-    toast('自定义复习曲线已保存');
-  });
-  document.body.append(dialog);
-  dialog.showModal();
-}
-
-document.addEventListener('click', event => {
-  if (event.target.closest?.('[data-review-curve="open"]')) {
-    openReviewCurve();
-    return;
-  }
-  const button = event.target.closest?.('[data-review-frequency]');
-  if (!button) return;
-  const percent = Number(button.dataset.reviewFrequency);
-  setReviewFrequency(percent);
-  document.querySelector('[data-review-frequency="' + percent + '"]')?.focus({preventScroll:true});
-});
-
-document.addEventListener('submit', event => {
-  if (event.target.id !== 'reviewFrequencyForm') return;
-  event.preventDefault();
-  const input = event.target.querySelector('#reviewInterval');
-  if (!input.checkValidity()) return;
-  setReviewFrequency(input.valueAsNumber);
-  document.getElementById('reviewInterval')?.focus({preventScroll:true});
-});
-
 function viewHome() {
   if (!allDecks().length) return '<section class="panel"><h3>还没有加载到词库</h3><p class="muted">请到设置导入自己的词表，或确认词库文件完整。</p></section>';
-  const p = poolWords();
+  const p = poolWords(), now = Date.now(); let due = 0, avail = 0;
   if (!p.length) return bookPlanHomeHtml() + '<section class="panel"><h3>先选一本喜欢的词书</h3><p class="muted">在上方选择，或到词书广场逛逛。</p><button class="btn primary" data-act="goto" data-view="decks">去词书广场</button></section>';
-  const agenda = reviewAgenda(p);
+  p.forEach(w => { const st=stOf(w.key); if (!st || st.s==='new') avail++; else if ((st.due||0)<=now) due++; });
   const today=store.days[dayKey()]||{new:0,review:0},dailyNew=bookPlanDaily(),quota=bookPlanQuota();
-  const practice=PRACTICE[store.settings.practice]?store.settings.practice:'card';
-  return ProductFlow.home({due:agenda.due,avail:agenda.fresh,agenda,quota,today,dailyNew,practice,quizReady:todayLearnedWords().length});
+  const practice=PRACTICE[store.settings.practice]?store.settings.practice:'smart';
+  const modes=[['smart','智能记忆'],['painless','无痛速刷'],['choice','选义强化'],['spell','语境拼写'],['cloze','例句填空'],['dictation','听写'],['listenChoice','听音选义']];
+    return ProductFlow.home({due,avail,quota,today,dailyNew,practice,modes,quizReady:todayLearnedWords().length});
 }
 
 function buildQueue(opts = {}) {
@@ -1385,23 +1035,29 @@ function buildQueue(opts = {}) {
 }
 function currentWord() { return session && session.idx < session.words.length ? session.words[session.idx] : null; }
 function startSession(mode, opts) {
+  clearAutoAdvance();
+  if (window.LiquidHarmonyFX?.cancelTransition) window.LiquidHarmonyFX.cancelTransition();
   opts = opts || {};
-  const m = (PRACTICE[mode] || mode === 'mixed') ? mode : (PRACTICE[store.settings.practice] ? store.settings.practice : 'card');
+  const m = (PRACTICE[mode] || mode === 'mixed') ? mode : (PRACTICE[store.settings.practice] ? store.settings.practice : 'smart');
   const words = opts.words || buildQueue(opts);
   if (!words.length) { toast(bookPlanQuota()===0 ? '今天的新词目标已完成，可以等到期再复习，或在首页调整目标（最多 300 个）。' : '暂时没有到期词或可学的新词，去词书广场选一本吧。'); return; }
+  const resolvedTypes = opts.types || (m === 'smart' && typeof StudyMethods !== 'undefined' ? StudyMethods.buildSmartTypes(words) : null);
   session = {
     mode: m, words: words, idx: 0,
     correct: 0, total: 0, newCount: 0, reviewCount: 0,
     revealed: false, answered: false, choice: null, feedback: null, typed: '',
+    hintStep: 0, letterHint: 0, cardGraded: null,
     requeued: Object.create(null), spokeTag: '',
-    types: opts.types || null, memory: opts.memory || null, memoryHint: false
+    types: resolvedTypes, memory: opts.memory || null, memoryHint: false
   };
   ProductFlow.begin();
   go('study');
 }
 
 function pickQuizType() {
-  const bag = ['choice', 'choice', 'cloze', 'spell', 'dictation'];
+  const bag = (typeof StudyMethods !== 'undefined' && StudyMethods.spellingEnabled())
+    ? ['choice', 'reverse', 'cloze', 'spell', 'dictation']
+    : ['choice', 'choice', 'reverse', 'listenChoice'];
   return bag[Math.floor(Math.random() * bag.length)];
 }
 
@@ -1416,66 +1072,7 @@ function startQuiz() {
 function typeOf() {
   if (!session) return 'card';
   if (session.types) return session.types[session.idx] || 'choice';
-  return session.mode==='sprint'?'card':session.mode;
-}
-
-function canSwitchStudyMode() {
-  return !!currentWord() && (session.memory?.guided || (!session.types && !session.memory && !session.memoryFocus));
-}
-
-function studyModeBar(selected) {
-  return '<div class="study-mode-bar" role="group" aria-label="背词方式">' +
-    STUDY_MODES.map(mode => '<button type="button" data-act="study-mode" data-mode="' + mode +
-      '" aria-pressed="' + (mode === selected) + '">' + PRACTICE[mode].title + '</button>').join('') +
-    '</div>';
-}
-
-function chooseStudyMode(mode) {
-  if (!Object.hasOwn(PRACTICE, mode)) return;
-  if (ProductFlow.pending() && !canSwitchStudyMode()) return;
-  store.settings.practice = mode;
-  if (!ProductFlow.pending()) {
-    memoryStartLoop(undefined, mode);
-    save();
-    return;
-  }
-  if (typeOf() === mode || (!session.memory && session.mode === mode)) {
-    if (state.view !== 'study') go('study');
-    save();
-    return;
-  }
-
-  stopSpeak();
-  const guided = session.memory?.guided;
-  const selected = mode === 'sprint' ? 'card' : mode;
-  if (!guided && session.total && (typeOf() === 'card') !== (selected === 'card')) session.mixedPractice = true;
-  if (session.answered) session.idx++;
-  if (guided) {
-    if (currentWord()) session.types[session.idx] = selected;
-  } else session.mode = mode;
-  resetStudyQuestion();
-  const word = currentWord();
-  const exercise = document.getElementById('studyExercise');
-  if (state.view !== 'study') go('study');
-  else if (!word || !exercise) render();
-  else {
-    exercise.dataset.practice = selected;
-    exercise.innerHTML = studyContentHtml(word);
-    const head = document.querySelector('.study-head');
-    head.querySelector('.bar > i').style.width = studyProgress() + '%';
-    head.querySelector('.study-count').textContent = (session.idx + 1) + ' / ' + session.words.length;
-    document.getElementById('studyMemoryStage').innerHTML = memoryStageHtml();
-    document.querySelectorAll('#view .study-mode-bar button').forEach(button => {
-      button.setAttribute('aria-pressed', String(button.dataset.mode === selected));
-    });
-    MotionUi.invalidate();
-    afterRender();
-  }
-  save();
-}
-
-function studyProgress() {
-  return Math.round(session.idx / session.words.length * 100);
+  return (session.mode==='sprint'||session.mode==='painless'||session.mode==='smart')?'card':session.mode;
 }
 
 function viewStudy() {
@@ -1487,30 +1084,21 @@ function viewStudy() {
 
   const w = currentWord();
   const total = session.words.length;
+  const pct = Math.round(session.idx / Math.max(1, total) * 100);
   const head = '<div class="study-head">' +
-    '<div class="bar big"><i style="width:' + studyProgress() + '%"></i></div>' +
+    '<div class="bar big"><i style="width:' + pct + '%"></i></div>' +
     '<div class="study-count">' + (session.idx + 1) + ' / ' + total + '</div>' +
     '<button class="btn ghost small" data-act="quit">暂存并离开</button>' +
     '</div>';
 
-  const toolbar = canSwitchStudyMode() ? studyModeBar(typeOf()) : '';
-  return '<div id="studyMemoryStage">' + memoryStageHtml() + '</div>' + head + toolbar +
-    '<div id="studyExercise" data-practice="' + esc(typeOf()) + '">' + studyContentHtml(w) + '</div>';
-}
-
-function studyContentHtml(w) {
   const t = typeOf();
   let body;
   if (t === 'card') body = cardHtml(w);
   else if (['choice','reverse','listenChoice'].includes(t)) body = choiceHtml(w);
-  else body = typedHtml(w, t === 'dictation', t === 'cloze' ? clozeOf(w) : null);
+  else body = typedHtml(w, t === 'dictation', t === 'cloze' && !!clozeOf(w));
   const hasAnswer=session.revealed||session.answered||session.choice?.answered;
   const details=hasAnswer?StudyTools.details(w):'';
-  if (canSwitchStudyMode()) {
-    return '<div class="study-layout"><div>' + body + ProductFlow.studyTools() + '</div>' +
-      (details ? '<details class="study-word-details"><summary>更多词义与用法</summary>' + details + '</details>' : '') + '</div>';
-  }
-  return '<div class="study-layout'+(details?' with-details':'')+'"><div>'+body+ProductFlow.studyTools()+'</div>'+details+'</div>';
+  return memoryStageHtml()+head+'<div class="study-layout'+(details?' with-details':'')+'"><div>'+body+ProductFlow.studyTools()+'</div>'+details+'</div>';
 }
 
 function modeBadge(w) {
@@ -1518,34 +1106,52 @@ function modeBadge(w) {
   return '<span class="badge">' + esc(d ? d.name : '词汇') + '</span>';
 }
 
-function gradeArea(revealed) {
-  if (!revealed) {
-    return '<div class="grade-row"><button class="btn primary wide" data-act="reveal">显示答案<span class="kbd">空格</span></button></div>';
+function gradeArea(revealed, w) {
+  if (revealed && session.cardGraded) {
+    const label = session.cardGraded === 'again'
+      ? '已加入 3 词后再次巩固 · 记住例句后继续'
+      : '已标为模糊 · 强化印象后继续';
+    return '<div class="card-graded-banner">' + label + '</div>' +
+      '<div class="grade-row"><button class="btn primary wide" data-act="next">记住了，下一词<span class="kbd">空格</span></button></div>';
   }
-  return '<div class="grade-row">' +
+  const scaffoldRow = !revealed
+    ? '<div class="scaffold-bar">' +
+        (w && w.e && !(session.hintStep > 0) ? '<button class="btn small ghost" data-act="hint-context">例句提示<span class="kbd">H</span></button>' : '') +
+        '<button class="btn small ghost" data-act="reveal">看完整释义<span class="kbd">空格</span></button>' +
+        (session.memory ? '' : '<button class="btn small ghost" data-act="chop" title="已完全掌握，180天不再出现">斩掉熟词</button>') +
+      '</div>'
+    : '';
+  return scaffoldRow +
+    '<div class="grade-row">' +
       '<button class="btn again" data-act="grade" data-v="again">不认识<span class="kbd">3</span></button>' +
       '<button class="btn hard" data-act="grade" data-v="hard">模糊<span class="kbd">2</span></button>' +
       '<button class="btn good" data-act="grade" data-v="good">认识<span class="kbd">1</span></button>' +
     '</div>' +
-    (session.memory ? '' : '<button class="btn chop" data-act="chop">斩掉这个词 · 之后 180 天不再出现</button>');
+    (revealed && !session.memory ? '<button class="btn chop" data-act="chop">斩掉这个词 · 之后 180 天不再出现</button>' : '');
 }
 
 function cardHtml(w) {
   const st = stOf(w.key);
+  const syllables = typeof StudyMethods !== 'undefined' ? StudyMethods.syllableHtml(w.w) : '';
+  const topBadges = typeof StudyMethods !== 'undefined' ? StudyMethods.studyToolbarBadge(w, 'card') : ('<span class="badge soft">' + esc(stateLabel(st)) + '</span>');
   const revealHtml = session.revealed
     ? '<div class="reveal">' +
         '<div class="meaning"><span class="pos">' + esc(w.pos) + '</span>' + esc(w.m) + '</div>' +
         (w.e ? exampleFull(w) : '<div class="example example-missing">这个词暂无例句，可以自己造一句。</div>') +
         (w.t ? '<div class="example cn">' + esc(w.t) + '</div>' : '') +
       '</div>'
-    : '<p class="study-prompt">先想一想这个词的意思。</p>';
+    : (session.hintStep > 0 && w.e
+        ? '<div class="context-scaffold"><span class="clue-label">语境提示</span>' + exampleFull(w) + '</div>'
+        : '') +
+      '<div class="hint-line">直接点「认识」一键跳过，或按 <span class="kbd">H</span> 先看例句提示</div>';
 
-  const actions = gradeArea(session.revealed);
+  const actions = gradeArea(session.revealed, w);
 
   return '<div class="word-card">' +
-      '<div class="card-top">' + modeBadge(w) + '<span class="badge soft">' + esc(stateLabel(st)) + '</span></div>' +
+      '<div class="card-top">' + modeBadge(w) + '<div class="card-top-badges">' + topBadges + '</div></div>' +
       '<div class="word-line"><h2 class="word">' + esc(w.w) + '</h2>' +
         '<button class="icon-btn" data-act="speak" data-text="' + esc(w.w) + '" title="发音 (R)">🔊</button></div>' +
+      syllables +
       WordReference.pronunciationHtml(w,true) +
       revealHtml + (session.revealed ? memoryNoteHtml(w) : '') +
     '</div>' + actions;
@@ -1554,32 +1160,22 @@ function cardHtml(w) {
 function ensureChoice(w) {
   if (session.choice) return session.choice;
   const dir = typeOf() === 'reverse' ? 'zh2en' : typeOf() === 'listenChoice' ? 'en2zh' : store.settings.direction === 'zh2en' ? 'zh2en' : 'en2zh';
-  const value = word => dir === 'zh2en' ? word.w : (word.m || '');
-  const seenWords = new Set([norm(w.w)]);
-  const seenAnswers = new Set([norm(value(w))]);
-  const options = [{ text: value(w), ok: true }];
-  const offer = word => {
-    const key = norm(word.w);
-    const answer = norm(value(word));
-    if (key && answer && !seenWords.has(key) && !seenAnswers.has(answer)) {
-      seenWords.add(key);
-      seenAnswers.add(answer);
-      options.push({ text: value(word), ok: false });
-    }
-    return options.length === 4;
-  };
-  const sources = new Set([deckById(w.deck)?.words || session.words, session.words, ...activeDeckList().map(deck => deck.words)]);
-  for (const words of sources) {
-    if (options.length === 4) break;
-    for (let i = 0; i < Math.min(words.length, 18); i++) {
-      if (offer(words[Math.floor(Math.random() * words.length)])) break;
-    }
+  const active = poolWords();
+  const p = active.length < 4 ? active.concat(allPool()) : active;
+  const val = function (x) { return dir === 'zh2en' ? x.w : x.m; };
+  const seen = Object.create(null);
+  seen[norm(val(w))] = 1;
+  const cands = shuffle(p.filter(function (x) { return x.key !== w.key && norm(x.w) !== norm(w.w); }));
+  const picks = [];
+  for (let i = 0; i < cands.length && picks.length < 8; i++) {
+    const v = val(cands[i]);
+    if (!v || seen[norm(v)]) continue;
+    seen[norm(v)] = 1;
+    picks.push(cands[i]);
   }
-  if (options.length < 4) {
-    for (const words of new Set([...sources, ...allDecks().map(deck => deck.words)])) {
-      if (words.some(offer)) break;
-    }
-  }
+  const options = [w].concat(picks.slice(0, 3)).map(function (x) {
+    return { text: val(x), ok: x.key === w.key };
+  });
   shuffle(options);
   session.choice = { dir: dir, options: options, answered: false, picked: -1, correct: false };
   return session.choice;
@@ -1607,15 +1203,15 @@ function choiceHtml(w) {
 
   const correctText = c.options.filter(function (o) { return o.ok; }).map(function (o) { return o.text; })[0] || '';
   const fb = c.answered
-    ? '<div role="status" class="feedback ' + (c.correct ? 'ok' : 'no') + '">' + (c.correct ? '答对了' : '正确答案：' + esc(correctText)) + '</div>'
+    ? '<div class="feedback ' + (c.correct ? 'ok' : 'no') + '">' + (c.correct ? '答对了' : '正确答案：' + esc(correctText)) + '</div>'
     : '';
 
   return '<div class="word-card">' +
       '<div class="card-top">' + modeBadge(w) + '<span class="badge soft">' + (listening ? '听音选义' : c.dir === 'zh2en' ? '中文选词' : '英文选义') + '</span></div>' +
-      prompt + (c.answered ? '<div class="meaning">' + esc(w.w) + ' · ' + esc(w.m) + '</div>' + exampleFull(w) + memoryNoteHtml(w) : '') +
+      prompt + (c.answered ? '<div class="meaning">' + esc(w.w) + ' · ' + esc(w.m) + '</div>' + exampleFull(w) + memoryNoteHtml(w) : (session.memory || session.memoryFocus || listening ? '' : c.dir === 'zh2en' ? exampleClue(w) : exampleFull(w))) +
     '</div>' +
     '<div class="opts">' + opts + '</div>' + fb + ((session.memory || session.memoryFocus) && !c.answered ? '<button class="btn ghost small" data-memory-action="skip">暂时想不起来</button>' : '') +
-    (c.answered ? '<div class="btn-row"><button class="btn primary" data-act="next">下一词<span class="kbd">回车</span></button></div>' : '');
+    '<div class="btn-row"><button class="btn ' + (c.answered ? 'primary' : '') + '" data-act="next"' + (c.answered ? '' : ' disabled') + '>下一个<span class="kbd">回车</span></button></div>';
 }
 
 function maskHint(word) {
@@ -1625,37 +1221,44 @@ function maskHint(word) {
   }).join('');
 }
 
-function typedHtml(w, dictation, cloze) {
+function typedHtml(w, dictation, clozeMode) {
   const answered = session.answered;
-  const prompt = cloze
-    ? '<div class="cloze-box">' + clozeSentence(w, cloze) + '</div>' +
-      '<div class="pic-tip">' + esc(w.m) + (cloze.matches.length > 1 ? ' · 填第一处空白' : '') + '</div>'
+  const letterHint = session.letterHint || 0;
+  const slots = typeof StudyMethods !== 'undefined' ? StudyMethods.letterSlotsHtml(w.w, session.typed || '', letterHint, answered) : '';
+  const syllables = (answered || letterHint >= 2) && typeof StudyMethods !== 'undefined' ? StudyMethods.syllableHtml(w.w) : '';
+  const prompt = clozeMode
+    ? '<div class="cloze-box">' + clozeSentence(w) + '</div>' +
+      '<div class="pic-tip">' + esc(w.pos) + ' ' + esc(w.m) + ' · 填单词原形</div>'
     : dictation
       ? '<div class="dict-hint">' +
-          '<button class="btn study-play" data-act="speak" data-text="' + esc(w.w) + '">播放发音</button>' +
-          '<p class="study-prompt">听发音，写出单词。</p>' +
+          '<button class="icon-btn big" data-act="speak" data-text="' + esc(w.w) + '">🔊 再听一次</button>' +
+          ((session.memory || session.memoryFocus) && !answered ? '<div class="muted">先听声音，再独立写出单词</div>' : '<div class="muted">' + esc(w.pos) + ' ' + esc(w.m) + '</div>') +
         '</div>'
       : '<div class="meaning big"><span class="pos">' + esc(w.pos) + '</span>' + esc(w.m) + '</div>';
 
   let fb = '';
   if (answered && session.feedback) {
     const f = session.feedback;
-    fb = '<div role="status" class="feedback ' + (f.ok ? 'ok' : 'no') + '">' +
+    fb = '<div class="feedback ' + (f.ok ? 'ok' : 'no') + '">' +
       (f.ok ? '拼写正确' : '正确拼写：<b>' + esc(f.expected) + '</b>' + (f.typed ? '（你写的是 ' + esc(f.typed) + '）' : '')) +
       '</div>';
   }
 
-  const clue = answered ? exampleFull(w) : '';
+  const clue = answered
+    ? exampleFull(w)
+    : (dictation || session.memory || session.memoryFocus ? '' : exampleClue(w));
 
   return '<div class="word-card">' +
-      '<div class="card-top">' + modeBadge(w) + '<span class="badge soft">' + (cloze ? '例句填空' : dictation ? '听写' : typeOf()==='cloze' ? '本词暂无可用例句，练拼写' : '拼写') + '</span></div>' +
-      prompt + clue + (answered ? '<p class="meaning">' + esc(w.w) + ' · ' + esc(w.m) + '</p>' + memoryNoteHtml(w) : '') +
+      '<div class="card-top">' + modeBadge(w) + '<span class="badge soft">' + (clozeMode ? '例句填空' : dictation ? '听写' : typeOf()==='cloze' ? '字母槽拼写' : '字母槽拼写') + '</span></div>' +
+      prompt + slots + syllables + clue + (answered ? '<p class="meaning">' + esc(w.w) + ' · ' + esc(w.m) + '</p>' + memoryNoteHtml(w) : '') +
     '</div>' +
     '<div class="answer-row">' +
       '<input id="answer" class="answer" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"' +
-        ' lang="en" aria-label="英文答案" placeholder="输入英文后按回车" value="' + esc(session.typed || '') + '"' + (answered ? ' disabled' : '') + '>' +
-      '<button class="btn primary" data-act="' + (answered ? 'next">下一词' : 'submit">检查') + '</button>' +
-    '</div>' + fb + memoryHintHtml(w);
+        ' placeholder="键入英文，字母自动落入上方槽位" value="' + esc(session.typed || '') + '"' + (answered ? ' disabled' : '') + '>' +
+      (!answered ? '<button class="btn ghost" data-act="hint-letter" title="解锁下一字母">提示字母</button>' : '') +
+      '<button class="btn primary" data-act="submit"' + (answered ? ' disabled' : '') + '>检查</button>' +
+    '</div>' + fb + memoryHintHtml(w) +
+    '<div class="btn-row"><button class="btn ' + (answered ? 'primary' : '') + '" data-act="next"' + (answered ? '' : ' disabled') + '>下一个<span class="kbd">回车</span></button></div>';
 }
 
 /* ---------------- 词库页 ---------------- */
@@ -1682,7 +1285,6 @@ function viewDeckDetail(d) {
       '<td>' + WordReference.pronunciationHtml(w) + '</td>' +
       '<td class="mn">' + (w.pos ? '<span class="pos">' + esc(w.pos) + '</span>' : '') + esc(w.m) + '</td>' +
       '<td><span class="' + stateClass(st) + '">' + esc(stateLabel(st)) + '</span></td>' +
-      '<td><button type="button" class="btn ghost small" data-context-deck="' + esc(d.id) + '" data-context-word="' + esc(w.w) + '" aria-label="换句练：' + esc(w.w) + '">换句练</button></td>' +
     '</tr>';
   }).join('');
 
@@ -1698,14 +1300,13 @@ function viewDeckDetail(d) {
           '<button class="btn small ghost" data-act="back-decks">返回</button>' +
         '</div>' +
       '</div>' +
-      '<div class="table-wrap" style="margin-top:14px"><table><thead><tr><th>单词</th><th>音标</th><th>释义</th><th>状态</th><th>语境</th></tr></thead>' +
-      '<tbody>' + (body || '<tr><td colspan="5" class="muted">没有匹配的词</td></tr>') + '</tbody></table></div>' +
+      '<div class="table-wrap" style="margin-top:14px"><table><thead><tr><th>单词</th><th>音标</th><th>释义</th><th>状态</th></tr></thead>' +
+      '<tbody>' + (body || '<tr><td colspan="4" class="muted">没有匹配的词</td></tr>') + '</tbody></table></div>' +
     '</section>';
 }
 
 /* ---------------- 错词本 ---------------- */
 function viewWrong() {
-  const overview = reviewAgendaHtml(reviewAgenda(), true);
   const rows = [];
   memoryHistoricalWords().forEach(function (w) {
     const st = stOf(w.key);
@@ -1714,7 +1315,7 @@ function viewWrong() {
   rows.sort(function (a, b) { return (b.st.bad || 0) - (a.st.bad || 0) || (b.st.last || 0) - (a.st.last || 0); });
 
   if (!rows.length) {
-    return overview + memoryWeakPanelHtml() + '<section class="panel"><h3>暂无历史答错记录</h3><p class="muted">答错的词会留在这里，薄弱项可以单独补练。</p></section>';
+    return memoryWeakPanelHtml() + '<section class="panel"><h3>暂无历史答错记录</h3><p class="muted">答错或标“不认识”的词会保留在这里；使用过提示的词也可在上方补练。</p></section>';
   }
 
   const list = rows.slice(0, 300).map(function (r) {
@@ -1726,7 +1327,7 @@ function viewWrong() {
     '</tr>';
   }).join('');
 
-  return overview + memoryWeakPanelHtml() + '<section class="panel">' +
+  return memoryWeakPanelHtml() + '<section class="panel">' +
       '<div class="spread"><div><h3 style="margin:0">历史答错 · ' + rows.length + ' 个词</h3>' +
         '<div class="muted">按错误次数排序，前 40 个可以集中重练</div></div>' +
         '<button class="btn primary" data-act="train-wrong">重练这些词</button></div>' +
@@ -1939,7 +1540,7 @@ function addToReadingDeck(entry) {
   let deck = null;
   for (let i = 0; i < store.custom.length; i++) if (store.custom[i].id === id) { deck = store.custom[i]; break; }
   if (!deck) {
-    deck = { id: id, name: '阅读生词', desc: '从阅读和本地字幕收藏的词句', words: [] };
+    deck = { id: id, name: '阅读生词', desc: '外刊阅读里点查收藏的词', words: [] };
     store.custom.push(deck);
   }
   const key = String(entry.w).toLowerCase();
@@ -2356,45 +1957,78 @@ function applyResult(w, verdict) {
 }
 
 function requeue(w) {
-  if (!session || session.types || session.requeued[w.key]) return;
+  if (!session || session.memory || session.requeued[w.key]) return;
   session.requeued[w.key] = 1;
-  session.words.push(w);
+  // 科学短时记忆回炉：插入当前位置 +3 词处（趁热打铁），而不是丢到队列最后
+  const insertAt = Math.min(session.words.length, session.idx + 3);
+  session.words.splice(insertAt, 0, w);
+  if (session.types) session.types.splice(insertAt, 0, 'choice');
 }
 
-function resetStudyQuestion() {
+let autoAdvanceTimer = 0;
+function clearAutoAdvance() {
+  if (autoAdvanceTimer) { clearTimeout(autoAdvanceTimer); autoAdvanceTimer = 0; }
+}
+
+function advanceNow() {
+  clearAutoAdvance();
+  if (!session) return;
+  stopSpeak();
+  session.idx += 1;
   session.revealed = false;
   session.answered = false;
   session.choice = null;
   session.feedback = null;
   session.typed = '';
+  session.hintStep = 0;
+  session.letterHint = 0;
+  session.cardGraded = null;
   session.memoryHint = false;
-  session.spokeTag = '';
-}
-
-function advance() {
-  if (!session) return;
-  stopSpeak();
-  session.idx += 1;
-  resetStudyQuestion();
   render();
 }
 
+function advance(immediate) {
+  clearAutoAdvance();
+  if (!session) return;
+  if (!immediate && state.view === 'study' && window.LiquidHarmonyFX?.dissolveAndAdvance) {
+    window.LiquidHarmonyFX.dissolveAndAdvance(advanceNow);
+    return;
+  }
+  advanceNow();
+}
+
 function reveal() {
+  if (window.LiquidHarmonyFX?.transitioning) window.LiquidHarmonyFX.flushTransition();
   if (!session) return;
   session.revealed = true;
   render();
 }
 
 function gradeCard(verdict) {
-  if (!session || !session.revealed) return;
+  if (window.LiquidHarmonyFX?.transitioning) { window.LiquidHarmonyFX.flushTransition(); return; }
+  if (!session) return;
   const w = currentWord();
   if (!w) return;
+  if (session.cardGraded) { advance(); return; }
+  if (!session.revealed) {
+    if (verdict === 'good') {
+      applyResult(w, 'good');
+      advance();
+      return;
+    }
+    session.revealed = true;
+    session.cardGraded = verdict;
+    applyResult(w, verdict);
+    render();
+    return;
+  }
   applyResult(w, verdict);
   advance();
 }
 
 // 「斩」：这个词已经会了，长时间不再出现
 function chopWord() {
+  if (window.LiquidHarmonyFX?.transitioning) { window.LiquidHarmonyFX.flushTransition(); return; }
   const w = currentWord();
   if (!w) return;
   applyResult(w, 'good');
@@ -2402,8 +2036,6 @@ function chopWord() {
   st.chopped = true;
   st.s = 'mastered';
   st.iv = 180;
-  st.shortTerm = null;
-  st.reviewRetry = null;
   st.due = Date.now() + 180 * DAY;
   st.curve = {version:2,stage:WordIsleCurve.days.length,lastAdvance:Date.now()};
   save();
@@ -2411,6 +2043,7 @@ function chopWord() {
 }
 
 function pickChoice(i) {
+  if (window.LiquidHarmonyFX?.transitioning) { window.LiquidHarmonyFX.flushTransition(); return; }
   if (!session || session.answered) return;
   const w = currentWord();
   if (!w) return;
@@ -2425,22 +2058,38 @@ function pickChoice(i) {
   stopSpeak();
   FeedbackSound.play(c.correct ? 'correct' : 'wrong');
   render();
+  if (c.correct && window.LiquidHarmonyFX?.canDissolve?.()) {
+    clearAutoAdvance();
+    const expectedIdx = session.idx;
+    autoAdvanceTimer = setTimeout(() => {
+      autoAdvanceTimer = 0;
+      if (state.view === 'study' && session && session.idx === expectedIdx && session.answered) advance();
+    }, 320);
+  }
 }
 
 function submitTyped() {
+  if (window.LiquidHarmonyFX?.transitioning) { window.LiquidHarmonyFX.flushTransition(); return; }
   if (!session || !currentWord()) return;
   if (session.answered) { advance(); return; }
   const w = currentWord();
   const input = $('#answer');
   const typed = ((input ? input.value : '') || '').trim();
   if (!typed) { toast('先输入你的答案'); return; }
-  const expected = (typeOf() === 'cloze' && clozeOf(w)?.hit) || w.w;
-  const ok = norm(typed) === norm(expected) || norm(typed) === norm(w.w);
+  const ok = norm(typed) === norm(w.w);
   session.typed = typed;
   session.answered = true;
-  session.feedback = { ok: ok, expected, typed };
+  session.feedback = { ok: ok, expected: w.w, typed: typed };
   applyResult(w, ok ? 'good' : 'again');
   render();
+  if (ok && window.LiquidHarmonyFX?.canDissolve?.()) {
+    clearAutoAdvance();
+    const expectedIdx = session.idx;
+    autoAdvanceTimer = setTimeout(() => {
+      autoAdvanceTimer = 0;
+      if (state.view === 'study' && session && session.idx === expectedIdx && session.answered) advance();
+    }, 360);
+  }
 }
 
 /* ---------------- 词库开关 ---------------- */
@@ -2963,18 +2612,46 @@ document.addEventListener('click', function (e) {
   } else if (act === 'map-clear') {
     mapText = ''; mapAnalyzed = false; render();
   } else if (act === 'start') {
-    memoryStartLoop(buildQueue({ dueOnly: el.dataset.due === '1' }), el.dataset.mode);
-  } else if (act === 'study-mode') {
-    chooseStudyMode(el.dataset.mode);
+    startSession(el.dataset.mode || store.settings.practice, { dueOnly: el.dataset.due === '1' });
+  } else if (act === 'practice') {
+    const nextMode = el.dataset.mode;
+    if (!PRACTICE[nextMode]) return;
+    const prevMode = PRACTICE[store.settings.practice] ? store.settings.practice : 'smart';
+    const changed = prevMode !== nextMode;
+    const hadSession = !!session;
+    const modeMismatch = hadSession && session.mode !== nextMode;
+    store.settings.practice = nextMode;
+    if (changed || modeMismatch) {
+      const hadPending = ProductFlow.resetRound();
+      if (state.view === 'study') state.view = 'home';
+      render();
+      toast(hadPending
+        ? '已切换为「' + PRACTICE[nextMode].title + '」，本轮进度已重置，将从头开始'
+        : '已切换为「' + PRACTICE[nextMode].title + '」模式');
+    } else {
+      save();
+      render();
+    }
   } else if (act === 'quiz') {
     startQuiz();
   } else if (act === 'chop') {
-    if (!session || !session.revealed) { toast('先看答案再斩'); return; }
     chopWord();
   } else if (act === 'reveal') {
     reveal();
+  } else if (act === 'hint-context') {
+    if (session && !session.revealed) { session.hintStep = 1; render(); }
+  } else if (act === 'hint-letter') {
+    const w = currentWord();
+    if (session && w && !session.answered) {
+      const input = $('#answer');
+      if (input) session.typed = input.value;
+      const typedLen = (session.typed || '').length;
+      session.letterHint = Math.min(w.w.length, Math.max(session.letterHint || 0, typedLen) + 1);
+      render();
+      const nextInput = $('#answer');
+      if (nextInput) { nextInput.focus(); nextInput.setSelectionRange(nextInput.value.length, nextInput.value.length); }
+    }
   } else if (act === 'grade') {
-    if (!session || !session.revealed) { toast('先看释义再自评'); return; }
     gradeCard(el.dataset.v);
   } else if (act === 'pick') {
     pickChoice(parseInt(el.dataset.i, 10));
@@ -3089,7 +2766,7 @@ document.addEventListener('click', function (e) {
     const fresh = words.filter(function (w) { const st = stOf(w.key); return !st || st.s === 'new'; });
     shuffle(due);
     shuffle(fresh);
-    memoryStartLoop(due.concat(fresh.slice(0, bookPlanQuota())));
+    startSession(store.settings.practice, { words: due.concat(fresh.slice(0, bookPlanQuota())).slice(0, 60) });
   } else if (act === 'train-wrong') {
     const words = [];
     memoryHistoricalWords().forEach(function (w) {
@@ -3172,9 +2849,17 @@ document.addEventListener('change', function (e) {
     save();
     render();
   } else if (set === 'direction') {
-    store.settings.direction = t.value === 'zh2en' ? 'zh2en' : 'en2zh';
-    save();
-    render();
+    const nextDir = t.value === 'zh2en' ? 'zh2en' : 'en2zh';
+    const dirChanged = store.settings.direction !== nextDir;
+    store.settings.direction = nextDir;
+    if (dirChanged && ProductFlow.pending() && ['choice', 'smart'].includes(session?.mode)) {
+      ProductFlow.resetRound();
+      render();
+      toast('已切换选择题方向，本轮进度已重置，将从头开始');
+    } else {
+      save();
+      render();
+    }
   } else if (set === 'localAccent') {
     store.settings.localAccent = t.value==='gb'?'gb':'us';
     stopSpeak();save();
@@ -3240,6 +2925,16 @@ document.addEventListener('input', function (e) {
     return;
   }
 
+  if (t.id === 'answer' && state.view === 'study' && session && !session.answered) {
+    session.typed = t.value;
+    const w = currentWord();
+    const slots = $('#view .letter-slots');
+    if (w && slots && typeof StudyMethods !== 'undefined') {
+      slots.outerHTML = StudyMethods.letterSlotsHtml(w.w, t.value, session.letterHint || 0, false);
+    }
+    return;
+  }
+
   if (t.id !== 'deckSearch') return;
   state.q = t.value;
   const view = $('#view');
@@ -3257,7 +2952,6 @@ document.addEventListener('input', function (e) {
 });
 
 document.addEventListener('keydown', function (e) {
-  if (e.target.closest?.('.review-curve-dialog')) return;
   if (e.key !== 'Escape' && e.target.closest?.('summary')) return;
   if (e.key !== 'Escape' && e.target.closest && e.target.closest('[data-youth-action],[data-youth-mood],[data-memory-action],[data-memory-filter],[data-account-action],[data-product-action],[data-learner-action],[data-guide-action],[data-guide-answer]')) return;
   if (e.key === 'Escape') {
@@ -3282,7 +2976,6 @@ document.addEventListener('keydown', function (e) {
   if (!w) return;
   const t = typeOf();
   const selfRate = t === 'card';
-  if (e.target.closest?.('[data-act="study-mode"]')) return;
   if (e.target.dataset && e.target.dataset.memoryNote) return;
   if (!isTyping(e.target) && (e.key === 'r' || e.key === 'R')) { speak(w.w, 0.9); return; }
   if (isTyping(e.target)) {
@@ -3291,16 +2984,29 @@ document.addEventListener('keydown', function (e) {
   }
   if (e.key === ' ' || e.code === 'Space') {
     e.preventDefault();
-    if (selfRate) { if (!session.revealed) reveal(); else toast('请选择认识、模糊或不认识，记录这次回想'); }
+    if (selfRate) {
+      if (session.cardGraded) advance();
+      else if (!session.revealed) reveal();
+      else toast('请按 1 认识 / 2 模糊 / 3 不认识');
+    }
     else if (session.answered) advance();
     return;
   }
   if (e.key === 'Enter') {
-    if (selfRate) { if (!session.revealed) reveal(); else toast('请选择认识、模糊或不认识，记录这次回想'); }
+    if (selfRate) {
+      if (session.cardGraded) advance();
+      else if (!session.revealed) reveal();
+      else toast('请按 1 认识 / 2 模糊 / 3 不认识');
+    }
     else if (session.answered) advance();
     return;
   }
-  if (selfRate && session.revealed) {
+  if (selfRate && (e.key === 'h' || e.key === 'H') && !session.revealed && w.e && !(session.hintStep > 0)) {
+    session.hintStep = 1;
+    render();
+    return;
+  }
+  if (selfRate && !session.cardGraded) {
     if (e.key === '1') { gradeCard('good'); return; }
     if (e.key === '2') { gradeCard('hard'); return; }
     if (e.key === '3') { gradeCard('again'); return; }
@@ -3317,7 +3023,7 @@ loadStore();
 document.documentElement.classList.toggle('wordisle-night',store.settings.desktopNight===true);
 const networkReady = window.wordIsle.setNetworkEnhanced(store.settings.networkEnhanced===true);
 ProductFlow.restore();
-if (!PRACTICE[store.settings.practice]) store.settings.practice = 'card';
+if (!PRACTICE[store.settings.practice] || store.settings.practice === 'card') store.settings.practice = 'smart';
 applyGlass();
 applyBackground(true);
 render();

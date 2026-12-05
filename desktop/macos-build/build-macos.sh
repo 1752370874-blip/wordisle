@@ -31,6 +31,15 @@ plutil -replace CFBundleVersion -string "$version" "$plist"
 plutil -replace LSMinimumSystemVersion -string 12.0 "$plist"
 plutil -replace NSMicrophoneUsageDescription -string '词屿在你使用跟读和口语练习时需要麦克风。' "$plist"
 
+iconset="$scratch/WordIsle.iconset"
+mkdir "$iconset"
+for size in 16 32 128 256 512; do
+  cp "../../assets/wordisle-icon-${size}.png" "$iconset/icon_${size}x${size}.png"
+  cp "../../assets/wordisle-icon-$((size * 2)).png" "$iconset/icon_${size}x${size}@2x.png"
+done
+iconutil -c icns -o "$app/Contents/Resources/WordIsle.icns" "$iconset"
+plutil -replace CFBundleIconFile -string WordIsle.icns "$plist"
+
 mkdir -p "$app/Contents/Resources/app"
 ditto stage "$app/Contents/Resources/app"
 mv "$app/Contents/Resources/default_app.asar" "$scratch/default_app.asar"

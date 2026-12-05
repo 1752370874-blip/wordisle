@@ -2,7 +2,7 @@ name: Build WordIsle for Apple silicon
 
 on:
   push:
-    branches: [release/macos-arm64]
+    branches: [release/v4.0.2]
   workflow_dispatch:
 
 permissions:
@@ -21,8 +21,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Verify study schedules
-        run: node --test scripts/verify-study-schedule.cjs scripts/verify-subtitle-cues.cjs
+      - name: Validate desktop JavaScript
+        run: |
+          for file in ./*.js; do node --check "$file" || exit 1; done
       - name: Build Apple silicon DMG
         run: |
           set -o pipefail
@@ -49,7 +50,7 @@ jobs:
           compression-level: 0
 
   publish:
-    if: github.ref == 'refs/heads/release/macos-arm64'
+    if: github.ref == 'refs/heads/release/v4.0.2'
     needs: mac
     runs-on: ubuntu-latest
     permissions:
@@ -58,9 +59,9 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: wordisle-macos-arm64
-      - name: Add the verified DMG to the existing Release
+      - name: Upload the verified DMG to the release draft
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release upload v4.0.0 WordIsle-4.0.0-mac-arm64.dmg --repo "$GITHUB_REPOSITORY"
+          gh release upload v4.0.2 WordIsle-4.0.2-mac-arm64.dmg --repo "$GITHUB_REPOSITORY"

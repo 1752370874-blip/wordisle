@@ -32,6 +32,7 @@ contextBridge.exposeInMainWorld('wordIsle', {
   newsDownload: input => ipcRenderer.invoke('news:download', input),
   newsProgress: () => ipcRenderer.invoke('news:progress'),
   info: () => ipcRenderer.invoke('app:info'),
+  setThemeNight: dark => ipcRenderer.invoke('app:theme-night', dark === true),
   setNetworkEnhanced: enabled => ipcRenderer.invoke('app:network', enabled===true),
   syncVocabulary: address => ipcRenderer.invoke('vocab:sync', address),
   // 朗读音频代理：url -> data URL（失败返回 null，由前端回退系统语音）
