@@ -1,0 +1,40 @@
+name: Verify the published macOS download
+
+on:
+  push:
+    branches: [fix/macos-gatekeeper]
+    paths:
+      - '.github/workflows/diagnose-macos-distribution.yml'
+      - 'desktop/macos-build/check-app-bundle.swift'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the public 4.0.2 disk image on Apple silicon
+        run: |
+          set -euo pipefail
+          folder="$(mktemp -d)"
+          volume="$folder/volume"
+          trap 'hdiutil detach "$volume" >/dev/null 2>&1 || true' EXIT
+          dmg="$folder/WordIsle-4.0.2-mac-arm64.dmg"
+          curl --fail --silent --show-error --location --retry 3 \
+            https://github.com/1752370874-blip/wordisle/releases/download/v4.0.2/WordIsle-4.0.2-mac-arm64.dmg --output "$dmg"
+          printf '%s  %s\n' bb6be7556294acf7e30d03bea1d897a8a832c7a024a41601320f7808acd0cd7b "$dmg" | shasum -a 256 -c
+          hdiutil verify "$dmg"
+          hdiutil attach -nobrowse -readonly -mountpoint "$volume" "$dmg"
+          mkdir "$folder/Applications"
+          ditto "$volume/词屿.app" "$folder/Applications/词屿.app"
+          app="$folder/Applications/词屿.app"
+          swift desktop/macos-build/check-app-bundle.swift "$app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign -dv "$app" 2>&1 | grep -E 'Identifier=|Signature=|TeamIdentifier=|Authority='
+          if ! spctl --assess --type execute --verbose=4 "$app"; then
+            echo '::warning::Gatekeeper did not accept the published app for distribution.'
+          fi
