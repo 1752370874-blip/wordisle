@@ -24,6 +24,7 @@ test -L "$mount/Applications"
 codesign --verify --deep --strict --verbose=2 "$app"
 if [[ -n "${WORD_ISLE_NOTARY_PROFILE:-}" ]]; then
   xcrun stapler validate "${dmg[0]}"
+  xattr -w com.apple.quarantine "0081;$(printf '%x' "$(date +%s)");WordIsle verification;" "$app"
   spctl --assess --type execute --verbose=4 "$app"
 fi
 

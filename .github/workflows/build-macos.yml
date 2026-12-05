@@ -1,8 +1,6 @@
 name: Build WordIsle for Apple silicon
 
 on:
-  push:
-    branches: [release/v4.0.2]
   workflow_dispatch:
     inputs:
       notarize:
@@ -20,7 +18,7 @@ concurrency:
 jobs:
   mac:
     runs-on: macos-15
-    timeout-minutes: 35
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -79,20 +77,3 @@ jobs:
           path: desktop/macos-build/dist-mac/WordIsle-*-mac-arm64.dmg
           if-no-files-found: error
           compression-level: 0
-
-  publish:
-    if: github.ref == 'refs/heads/release/v4.0.2'
-    needs: mac
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: wordisle-macos-arm64
-      - name: Upload the verified DMG to the release draft
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          gh release upload v4.0.2 WordIsle-4.0.2-mac-arm64.dmg --repo "$GITHUB_REPOSITORY"
