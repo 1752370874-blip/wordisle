@@ -114,11 +114,11 @@ if (!gotLock) {
       height: 920,
       minWidth: 580,
       minHeight: 480,
-      backgroundColor: '#f3f6f2',
-      title: APP_NAME + ' · 让学习成为你的主场',
+      backgroundColor: '#F5F6FC',
+      title: APP_NAME + ' · WordIsle',
       ...(process.platform === 'win32' ? {
         titleBarStyle: 'hidden',
-        titleBarOverlay: { color: '#f3f6f2', symbolColor: '#425265', height: 36 },
+        titleBarOverlay: { color: '#F5F6FC', symbolColor: '#4A5472', height: 36 },
         minimizable: true, maximizable: true, closable: true
       } : {}),
       icon: APP_ICON,
@@ -252,6 +252,16 @@ if (!gotLock) {
   accounts.handle('news:cancel', () => { newsService.cancel(); return {ok:true}; });
   accounts.handle('app:info', function () {
     return { version: app.getVersion(), name: APP_NAME, newsUpdatedAt: readNewsCache().updatedAt };
+  });
+  accounts.handle('app:theme-night', function (e, dark) {
+    if (process.platform === 'win32' && win && !win.isDestroyed() && typeof win.setTitleBarOverlay === 'function') {
+      try {
+        win.setTitleBarOverlay(dark === true
+          ? { color: '#0E1120', symbolColor: '#C7D0EB', height: 36 }
+          : { color: '#F5F6FC', symbolColor: '#4A5472', height: 36 });
+      } catch (_) {}
+    }
+    return { ok: true };
   });
   accounts.handle('speech:transcribe', function (e, input) { return speechService.transcribe(input); });
   accounts.handle('tts:neural-warm', (e, voice) => neuralVoice.warm(voice));

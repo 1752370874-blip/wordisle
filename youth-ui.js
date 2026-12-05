@@ -1,5 +1,5 @@
 'use strict';
-const youthPhrases = ['今天不用满分，也值得认真开场。','卡住的时候，先看一个例句，再和它打个照面。','你不需要和别人比速度，找到自己的节奏就很好。','休息一会儿也没关系。回来时，我们从一个词开始。','多见一次，就是在慢慢熟悉。','今天学到的一点点，也会成为明天的底气。'];
+const youthPhrases = ['不疾不徐，每一词皆有回响。','若遇生疏，先读例句语境，再品核心词义。','掌握一门语言，重在持之以恒的从容节奏。','片刻休憩无妨，归来时仍可从容接续。','每一次重逢，皆是在巩固长期记忆的刻痕。','今日精进的片羽，终将成为表达时的底气。'];
 let youthPhraseIndex = 0, youthFeedbackTimer = 0;
 const youthPaths = {
  home:'M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z',
@@ -17,18 +17,19 @@ const youthPaths = {
  star:'m12 3 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z',
  arrow:'M4 12h15 M13 5l7 7-7 7',
  flag:'M5 21V3l13 2v9L5 12',
- smile:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0 M8 9h.1 M16 9h.1 M8 14q4 5 8 0'
+ sun:'M12 4V2 M12 22v-2 M4.93 4.93 3.51 3.51 M20.49 20.49l-1.42-1.42 M2 12h2 M20 12h2 M4.93 19.07l-1.42 1.42 M20.49 3.51l-1.42 1.42 M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z',
+ smile:'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z'
 };
 function youthIcon(name){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(youthPaths[name]||youthPaths.star)+'"/></svg>';}
 function youthMood(){return store.settings.youthMoodDay===dayKey()&&['bright','steady','rest'].includes(store.settings.youthMood)?store.settings.youthMood:'steady';}
 function youthWarmupCount(){return youthMood()==='rest'?3:5;}
 function youthWeek(){const days=[];for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const key=dayKey(d),active=hasActivity(key);days.push('<div class="youth-day '+(active?'active ':'')+(i===0?'today':'')+'" aria-label="'+esc((d.getMonth()+1)+'月'+d.getDate()+'日，'+(active?'有练习记录':'留白的一天'))+'"><span>'+['日','一','二','三','四','五','六'][d.getDay()]+'</span><i>'+(active?'✓':i===0?'·':'')+'</i></div>')}return days.join('');}
 function youthSummaryLead(){return '<div class="youth-summary-lead"><span class="youth-finish-mark">'+youthIcon('flag')+'</span><div><div class="youth-eyebrow">SESSION COMPLETE</div><h2>这一程，你认真走过了。</h2><p>记住的留作底气，没记住的，下次再见。休息一下也很好。</p></div></div>';}
-function youthBurst(){if(store.settings.liquidGlass===false||store.settings.youthQuiet||store.settings.youthEncouragement===false||matchMedia('(prefers-reduced-motion: reduce)').matches)return;const host=document.getElementById('youthConfetti');if(!host)return;host.replaceChildren();for(let i=0;i<12;i++){const dot=document.createElement('i');dot.style.setProperty('--x',(Math.random()*300-150)+'px');dot.style.setProperty('--y',(-50-Math.random()*120)+'px');dot.style.setProperty('--r',(Math.random()*260-130)+'deg');dot.style.background=['#D5F568','#FF7459','#75D1BF'][i%3];host.appendChild(dot)}setTimeout(()=>host.replaceChildren(),1100);}
+function youthBurst(){}
 function youthHandleResult(word,verdict){
  if(!session)return;session.youthCombo=verdict==='good'?(session.youthCombo||0)+1:0;
  if(store.settings.youthQuiet||store.settings.youthEncouragement===false)return;
- const messages=verdict==='good'?['记起来了！这个词又熟悉了一点。','稳稳接住，继续你的节奏。','这次努力，有了一个小小回响。']:verdict==='hard'?['有印象就是起点，看看例句，再熟悉一点。']:['没关系，我们已经知道下次要多看哪里了。','这个词值得再见一次。先看意思，再读例句。'];
+ const messages=verdict==='good'?['清晰回忆，记忆印记更为稳固。','节奏从容，继续保持这份专注。','熟练度稳步提升。']:verdict==='hard'?['略有印象正是记忆强化的关键节点，可再读例句。']:['已标记重点，系统将在适宜间隔再次安排回顾。','先明晰释义与语境，下次重逢便会更加笃定。'];
  const total=(store.days[dayKey()]?.new||0)+(store.days[dayKey()]?.review||0),milestone=[5,10,20].includes(total);
  const message=milestone?'今天已完成 '+total+' 次练习，这些小步都算数。':messages[session.total%messages.length];
  const el=document.getElementById('youthFeedback');if(el){el.querySelector('span').textContent=message;el.hidden=false;clearTimeout(youthFeedbackTimer);youthFeedbackTimer=setTimeout(()=>{el.hidden=true},2800)}
@@ -39,7 +40,11 @@ function youthSync(){
  MotionUi.preferences();
  FeedbackSound.sync();
  document.body.classList.toggle('youth-quiet',!!store.settings.youthQuiet);
- const quiet=document.getElementById('youthQuiet');if(quiet){quiet.setAttribute('aria-pressed',String(!!store.settings.youthQuiet));quiet.innerHTML=youthIcon('smile')+'<span>安静模式</span>';quiet.title=store.settings.youthQuiet?'关闭安静模式，回到活力界面':'收起插画与庆祝动画';}
+ const night=store.settings.desktopNight===true;
+ document.documentElement.classList.toggle('wordisle-night',night);
+ window.wordIsle?.setThemeNight?.(night)?.catch?.(()=>{});
+ const themeBtn=document.getElementById('luxThemeToggle');if(themeBtn){themeBtn.setAttribute('aria-pressed',String(night));themeBtn.innerHTML=youthIcon(night?'sun':'smile')+'<span>'+(night?'晨曦':'星夜')+'</span>';themeBtn.title=night?'切换为晨曦琉璃浅色主题':'切换为星夜极光深色主题';}
+ const quiet=document.getElementById('youthQuiet');if(quiet){quiet.setAttribute('aria-pressed',String(!!store.settings.youthQuiet));quiet.innerHTML=youthIcon('star')+'<span>静谧模式</span>';quiet.title=store.settings.youthQuiet?'退出静谧模式，恢复完整视觉与音效':'收起右侧词例与轻动效，暂停自动朗读';}
  document.querySelectorAll('[data-youth-setting]').forEach(input=>{input.checked=input.dataset.youthSetting==='quiet'?!!store.settings.youthQuiet:store.settings.youthEncouragement!==false;});
  document.querySelectorAll('#nav button').forEach(btn=>{if(!btn.querySelector('.youth-nav-icon')){const icon=document.createElement('span');icon.className='youth-nav-icon';icon.innerHTML=youthIcon(btn.dataset.nav);btn.prepend(icon)}if(state.view==='study'&&btn.dataset.nav==='home')btn.classList.add('on');if(btn.classList.contains('on'))btn.setAttribute('aria-current','page');else btn.removeAttribute('aria-current')});
  if(store.settings.youthQuiet||store.settings.youthEncouragement===false){const f=document.getElementById('youthFeedback');if(f)f.hidden=true;document.getElementById('youthConfetti')?.replaceChildren()}
@@ -48,7 +53,8 @@ function youthSync(){
 document.addEventListener('click',e=>{
  const mood=e.target.closest?.('[data-youth-mood]');if(mood){store.settings.youthMood=mood.dataset.youthMood;store.settings.youthMoodDay=dayKey();save();render();document.querySelector('[data-youth-mood="'+mood.dataset.youthMood+'"]')?.focus({preventScroll:true});return;}
  const button=e.target.closest?.('[data-youth-action]');if(!button)return;
- if(button.dataset.youthAction==='quiet'){store.settings.youthQuiet=!store.settings.youthQuiet;if(store.settings.youthQuiet)stopSpeak();save();youthSync();toast(store.settings.youthQuiet?'已切换安静模式，按自己的节奏来。':'活力模式已就位，一点点来。');}
+ if(button.dataset.youthAction==='theme'){store.settings.desktopNight=!(store.settings.desktopNight===true);save();youthSync();toast(store.settings.desktopNight?'已切换至星夜极光主题':'已切换至晨曦琉璃主题');}
+ if(button.dataset.youthAction==='quiet'){store.settings.youthQuiet=!store.settings.youthQuiet;if(store.settings.youthQuiet)stopSpeak();save();youthSync();toast(store.settings.youthQuiet?'已开启静谧模式，专注纯净文字与复习节奏。':'已恢复完整界面与语音提示。');}
  if(button.dataset.youthAction==='cheer'){const el=document.getElementById('youthBuddyQuote');if(el){el.textContent=youthPhrases[youthPhraseIndex++%youthPhrases.length]}}
  if(button.dataset.youthAction==='warmup'){const list=buildQueue().slice(0,youthWarmupCount());if(!list.length){toast('当前没有可练的词，去词库看看吧。');return}startSession(store.settings.practice,{words:list})}
 });

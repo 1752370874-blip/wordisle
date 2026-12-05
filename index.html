@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob: https://dict.youdao.com https://fanyi.baidu.com; connect-src 'self' https:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-src 'none'">
-<meta name="theme-color" content="#172744">
-<title>词屿 · 让学习成为你的主场</title>
+<meta name="theme-color" content="#5468F7">
+<title>词屿 · WordIsle</title>
 <link rel="icon" type="image/png" href="assets/wordisle-icon-32.png">
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="youth.css">
@@ -16,6 +16,8 @@
 <link rel="stylesheet" href="product-flow.css">
 <link rel="stylesheet" href="learner-experience.css">
 <link rel="stylesheet" href="reading-club.css">
+<link rel="stylesheet" href="luxury-theme.css">
+<link rel="stylesheet" href="liquid-harmony-fx.css">
 <link rel="stylesheet" href="desktop-chrome.css">
 </head>
 <body class="lg youth motion-ui account-pending">
@@ -26,7 +28,7 @@
     <img class="brand-mark" src="assets/wordisle-icon.svg" alt="">
     <div class="brand-text">
       <div class="brand-name">词屿</div>
-      <div class="brand-sub">PLAY · LEARN · GROW</div>
+      <div class="brand-sub">WORDISLE · LEXICON</div>
     </div>
   </div>
 
@@ -60,7 +62,8 @@
     </div>
     <div class="topbar-right">
       <button class="btn small account-badge" id="accountBadge" data-account-action="profile">我的账号</button>
-      <button id="youthQuiet" class="youth-quiet-toggle" data-youth-action="quiet" aria-pressed="false">安静模式</button>
+      <button id="luxThemeToggle" class="lux-theme-toggle" data-youth-action="theme" aria-pressed="false">星夜模式</button>
+      <button id="youthQuiet" class="youth-quiet-toggle" data-youth-action="quiet" aria-pressed="false">静谧模式</button>
       <div class="chip" id="streakChip">连续 0 天</div>
       <div class="chip ghost" id="todayChip">今日 0 词</div>
     </div>
@@ -102,6 +105,7 @@
 <script src="review-curve.js" defer></script>
 <script src="book-plan.js" defer></script>
 <script src="motion-ui.js" defer></script>
+<script src="liquid-harmony-fx.js" defer></script>
 <script src="versioning.js" defer></script>
 <script src="study-checkpoint.js" defer></script>
 <script src="expression-practice.js" defer></script>
@@ -125,6 +129,7 @@
 <script src="data/exam-sense-notes.js" defer></script>
 <script src="word-reference.js" defer></script>
 <script src="study-tools.js" defer></script>
+<script src="study-methods.js" defer></script>
 <script src="app.js" defer></script>
 </body>
 </html>

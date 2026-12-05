@@ -1,0 +1,95 @@
+.subtitle-study {
+  --subtitle-surface: #f5f8f6;
+  --subtitle-ink: #243c36;
+  --subtitle-muted: #526860;
+  --subtitle-line: #d2e1db;
+  --subtitle-active: #dceddf;
+  padding: clamp(14px, 3vw, 26px);
+}
+.wordisle-night .subtitle-study {
+  --subtitle-surface: #20302f;
+  --subtitle-ink: #edf8f1;
+  --subtitle-muted: #b5c9bf;
+  --subtitle-line: #4a665d;
+  --subtitle-active: #2d5146;
+  color-scheme: dark;
+}
+.subtitle-study [hidden] { display: none !important; }
+.subtitle-import { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }
+.subtitle-save label { display: grid; gap: 5px; color: var(--subtitle-ink); font-size: 13px; font-weight: 650; }
+.subtitle-save input, .subtitle-controls select, .context-practice input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 1px solid var(--subtitle-line, var(--practice-border));
+  border-radius: 8px;
+  background: var(--subtitle-surface, var(--practice-paper));
+  color: var(--subtitle-ink, var(--practice-text));
+  font: inherit;
+}
+.subtitle-file-picker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 5px 8px;
+  border: 1px solid var(--subtitle-line);
+  border-radius: 8px;
+  color: var(--subtitle-ink);
+  background: var(--subtitle-surface);
+  font-size: 13px;
+  cursor: pointer;
+}
+.subtitle-file-picker:focus-within { outline: 2px solid currentColor; outline-offset: 2px; }
+.subtitle-file-picker > span:first-of-type { flex: none; padding: 5px 9px; border-radius: 5px; background: var(--subtitle-active); font-weight: 650; }
+.subtitle-file-picker > span:last-of-type { min-width: 0; color: var(--subtitle-muted); overflow-wrap: anywhere; }
+.subtitle-file-status { margin: 8px 0; color: var(--subtitle-muted); font-size: 13px; overflow-wrap: anywhere; }
+.subtitle-file-status:empty { margin: 0; }
+.subtitle-workspace { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px; align-items: start; margin-top: 12px; }
+.subtitle-screen video, .subtitle-placeholder { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; background: #182c2a; }
+.subtitle-placeholder { display: grid; box-sizing: border-box; place-items: center; padding: 18px; color: #e0eee8; text-align: center; }
+.subtitle-screen video { max-height: 55vh; }
+.subtitle-controls, .subtitle-navigation { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.subtitle-screen .subtitle-controls { margin-top: 10px; }
+.subtitle-controls label { display: flex; align-items: center; gap: 4px; color: var(--subtitle-ink); font-size: 13px; }
+.subtitle-controls select { width: auto; min-height: 30px; }
+.subtitle-transcript { padding: 14px; border: 1px solid var(--subtitle-line); border-radius: 12px; background: var(--subtitle-surface); color: var(--subtitle-ink); }
+.subtitle-navigation { justify-content: space-between; font-variant-numeric: tabular-nums; }
+.subtitle-current { margin: 12px 0; min-height: 2em; font-size: 17px; line-height: 1.65; font-weight: 650; white-space: pre-wrap; overflow-wrap: anywhere; }
+.subtitle-word {
+  padding: 0;
+  border: 0;
+  border-bottom: 1px dotted currentColor;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.subtitle-word:hover, .subtitle-word:focus-visible { background: var(--subtitle-active); }
+.subtitle-save { display: grid; gap: 8px; }
+.subtitle-cue-list { display: grid; gap: 5px; margin: 12px 0 0; padding: 0; list-style: none; }
+.subtitle-cue-list:empty { margin: 0; }
+.subtitle-cue-list button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 9px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 1px solid var(--subtitle-line);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--subtitle-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.subtitle-cue-list button[aria-current="true"] { background: var(--subtitle-active); font-weight: 650; }
+.subtitle-cue-list button span:first-child { color: var(--subtitle-muted); font-variant-numeric: tabular-nums; }
+.subtitle-cue-list button span:last-child { white-space: pre-line; overflow-wrap: anywhere; }
+.context-example { margin: 16px 0 12px; padding: 8px 14px; border-radius: 9px; background: var(--practice-paper); font-size: 16px; line-height: 1.5; }
+.context-example p { margin: 5px 0; }
+.context-example span { color: var(--practice-muted); }
+.context-practice input { display: block; margin: 6px 0 12px; }
+@media (max-width: 950px) { .subtitle-workspace { grid-template-columns: 1fr; } }

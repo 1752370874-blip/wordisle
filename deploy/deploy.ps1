@@ -1,4 +1,4 @@
-﻿param(
+param(
   [string]$LauncherDir = '',
   [string]$AppDir = '',
   [string]$PartsDir = '',
@@ -14,14 +14,14 @@ Add-Type -AssemblyName System.Windows.Forms | Out-Null
 Add-Type -AssemblyName System.IO.Compression.FileSystem | Out-Null
 
 $TITLE = '词屿一键部署'
-$BASE = 'https://github.com/1752370874-blip/wordisle/releases/download/v4.0.0/'
+$BASE = 'https://github.com/1752370874-blip/wordisle/releases/download/v4.0.2/'
 $PARTS_BASE = 'https://github.com/1752370874-blip/wordisle/releases/download/v3.9.56-preview/'
 $PARTS = @(
   @{ Name = 'WordIsle-3.9.56-enhance-models.zip.001'; Sha256 = 'db6c957590e26bceb4d4d4954681c1c4f73608fe33d93769357aab495c51a139'; Size = 1572864000 },
   @{ Name = 'WordIsle-3.9.56-enhance-models.zip.002'; Sha256 = '9c68428d8be6bfb0407d0e5006eeb5f0c64d8de2d6414330adcf59632114f3cc'; Size = 1572864000 },
   @{ Name = 'WordIsle-3.9.56-enhance-models.zip.003'; Sha256 = 'd1edeb3a9a9e1473062d0fd8a0ee9ed4e2bf66a3b319176d9b5170e3522d21b5'; Size = 855507768 }
 )
-$SETUP = @{ Name = 'WordIsle-4.0.0-Setup-x64.exe'; Sha256 = '1e12258f6a63291236fb2182daf820f81243449bee8dc7b8856139c7ae78647f'; Size = 471959732 }
+$SETUP = @{ Name = 'WordIsle-4.0.2-Setup-x64.exe'; Sha256 = '91a52b328e31ca12cdf11ef91da10258a6bf020b69fab2c1fde93eb1775c53c4'; Size = 472431780 }
 
 function Info($text) { Write-Host "  $text" -ForegroundColor Cyan }
 function Ok($text) { Write-Host "  $text" -ForegroundColor Green }

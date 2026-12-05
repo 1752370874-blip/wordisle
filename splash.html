@@ -2,39 +2,90 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<link rel="icon" type="image/png" href="assets/wordisle-icon-32.png"><title>词屿</title>
+<link rel="icon" type="image/png" href="assets/wordisle-icon-32.png"><title>词屿 · WordIsle</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; }
   body {
-    background: #172744;
-    color: #f6faf2;
-    font-family: "Microsoft YaHei", "Segoe UI", sans-serif;
+    background:
+      radial-gradient(460px circle at 16% 18%, rgba(124, 152, 255, 0.34), transparent 62%),
+      radial-gradient(420px circle at 84% 22%, rgba(188, 146, 255, 0.32), transparent 60%),
+      radial-gradient(420px circle at 74% 88%, rgba(255, 194, 166, 0.34), transparent 62%),
+      radial-gradient(380px circle at 24% 88%, rgba(114, 224, 206, 0.28), transparent 62%),
+      linear-gradient(145deg, #FFFFFF 0%, #F5F4FF 52%, #F3FAF8 100%);
+    color: #1A2038;
+    font-family: "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
     display: grid;
     place-items: center;
     overflow: hidden;
-    border: 1px solid #354963;
-    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    border-radius: 22px;
+    position: relative;
   }
-  .card { display: flex; flex-direction: column; align-items: center; gap: 12px; animation: rise .35s cubic-bezier(.2,.8,.2,1) both; }
-  @keyframes rise { from { transform: translateY(14px); } to { transform: none; } }
-  .logo { width: 86px; height: 86px; object-fit: contain; }
-  .name { font-size: 34px; font-weight:850; letter-spacing: 5px; margin-top: 4px; }
-  .line { width: 62px; height: 3px; background: #ff9072; margin: 2px 0 4px; transform:skew(-24deg); }
-  .tag { font-size: 13px; color: #c8d9db; letter-spacing: 2px; }
-  .en { font-size: 9px; font-weight:800; letter-spacing: 3px; color: #d5f568; }
-  .tip { position: absolute; bottom: 18px; font-size: 11px; color: #9ab1c4; letter-spacing: 1px; }
-  @media(prefers-reduced-motion:reduce){.card{animation:none}}
+  .card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    animation: rise .48s cubic-bezier(.22,1,.36,1) both;
+  }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(12px) scale(.97); }
+    to { opacity: 1; transform: none; }
+  }
+  .logo {
+    width: 84px;
+    height: 84px;
+    object-fit: contain;
+    filter: drop-shadow(0 16px 32px rgba(90, 98, 240, 0.26));
+  }
+  .name {
+    font-size: 31px;
+    font-weight: 700;
+    letter-spacing: 5px;
+    padding-left: 5px;
+    margin-top: 6px;
+    background: linear-gradient(135deg, #2B3467 0%, #5B66F0 55%, #7C5CFA 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .rule {
+    width: 56px;
+    height: 3px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #5B7CFA, #9B72FA, #4CC9B8);
+    margin: 4px 0 6px;
+  }
+  .tag {
+    font-size: 13px;
+    color: #535E7C;
+    letter-spacing: 2px;
+  }
+  .en {
+    font-size: 9.5px;
+    font-weight: 650;
+    letter-spacing: 3.2px;
+    color: #7D85AD;
+    margin-top: 2px;
+  }
+  .tip {
+    position: absolute;
+    bottom: 22px;
+    font-size: 11px;
+    color: #7D87A6;
+    letter-spacing: 1.5px;
+  }
+  @media(prefers-reduced-motion:reduce){ .card { animation: none; } }
 </style>
 </head>
 <body>
   <div class="card">
     <img class="logo" src="assets/wordisle-icon.svg" alt="词屿">
     <div class="name">词屿</div>
-    <div class="line"></div>
-    <div class="tag">让学习成为你的主场</div>
-    <div class="en">WORDISLE · PLAY & GROW</div>
+    <div class="rule" aria-hidden="true"></div>
+    <div class="tag">在文字的岛屿，遇见更丰盈的世界</div>
+    <div class="en">WORDISLE · LEXICON ISLAND</div>
   </div>
-  <div class="tip">正在打开…</div>
+  <div class="tip">正在为你点亮今日词屿…</div>
 </body>
 </html>

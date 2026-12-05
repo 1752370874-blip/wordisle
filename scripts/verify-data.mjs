@@ -109,7 +109,8 @@ if (readings.length) {
     if (!r.title || !Array.isArray(r.paragraphs) || !r.paragraphs.length) { badR.push(r.id + ' 缺标题或段落'); continue; }
     cats[r.category || '未分类'] = (cats[r.category || '未分类'] || 0) + 1;
     const words = r.paragraphs.join(' ').split(/\s+/).filter(Boolean).length;
-    if (words < 100 || words > 340) badR.push(r.id + ' 词数异常：' + words);
+    const isScene = r.license === 'original' && r.category === '场景短练';
+    if (words < (isScene ? 30 : 100) || words > 340) badR.push(r.id + ' 词数异常：' + words);
     if (r.license === 'original') {
       if (!Array.isArray(r.translation) || r.translation.length !== r.paragraphs.length) badR.push(r.id + ' 翻译段数与正文不一致');
       if (!Array.isArray(r.vocab) || r.vocab.length < 3) badR.push(r.id + ' 生词少于 3 个');

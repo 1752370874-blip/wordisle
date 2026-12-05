@@ -8,6 +8,9 @@ desktop/installer/win-unpacked/
 desktop/win-unpacked/
 desktop/macos-build/dist-mac/
 desktop/macos-build/node_modules/
+desktop/macos-build/stage/
+desktop/macos-build/stage-*/
+desktop/macos-build/package-lock.json
 
 # 二进制与安装包：一律走 GitHub Releases，不进 Git 历史
 *.exe

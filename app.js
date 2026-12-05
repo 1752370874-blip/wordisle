@@ -818,10 +818,12 @@ const VIEW_META = {
 };
 
 const PRACTICE = {
+  smart: { title: '智能记忆', sub: '按掌握度自动融合语境唤醒、四选一与可选拼写' },
+  painless: { title: '无痛速刷', sub: '音节拆解 + 渐进例句提示 + 一键直过，全程免打字' },
   card: { title: '翻卡记忆', sub: '看词想意思，再按真实情况自评' },
-  choice: { title: '四选一', sub: '快速辨认，练反应速度' },
+  choice: { title: '选义强化', sub: '快速四选一辨认，建立词义反射' },
   cloze: { title: '例句填空', sub: '把例句里挖掉的词补回来' },
-  spell: { title: '拼写', sub: '看中文，把英文敲出来' },
+  spell: { title: '语境拼写', sub: '字母槽实时反馈，练就扎实拼写' },
   dictation: { title: '听写', sub: '只听发音，拼出单词' },
   listenChoice: { title: '听音选义', sub: '播放发音后选择释义' },
   sprint: { title: '极速刷词', sub: '隐藏释义，快速逐词回忆' }
@@ -832,6 +834,8 @@ let session = null;
 
 /* ---------------- 渲染 ---------------- */
 function go(view, patch) {
+  clearAutoAdvance();
+  if (view !== state.view && window.LiquidHarmonyFX?.transitioning) window.LiquidHarmonyFX.flushTransition();
   if(view!==state.view){
     if(state.view==='study'||state.view==='dict')stopSpeak();
     StudyTools.limit(view);
@@ -1016,8 +1020,8 @@ function viewHome() {
   if (!p.length) return bookPlanHomeHtml() + '<section class="panel"><h3>先选一本喜欢的词书</h3><p class="muted">在上方选择，或到词书广场逛逛。</p><button class="btn primary" data-act="goto" data-view="decks">去词书广场</button></section>';
   p.forEach(w => { const st=stOf(w.key); if (!st || st.s==='new') avail++; else if ((st.due||0)<=now) due++; });
   const today=store.days[dayKey()]||{new:0,review:0},dailyNew=bookPlanDaily(),quota=bookPlanQuota();
-  const practice=PRACTICE[store.settings.practice]?store.settings.practice:'card';
-  const modes=[['card','翻卡记忆'],['choice','四选一'],['cloze','例句填空'],['spell','拼写'],['dictation','听写'],['listenChoice','听音选义'],['sprint','极速刷词']];
+  const practice=PRACTICE[store.settings.practice]?store.settings.practice:'smart';
+  const modes=[['smart','智能记忆'],['painless','无痛速刷'],['choice','选义强化'],['spell','语境拼写'],['cloze','例句填空'],['dictation','听写'],['listenChoice','听音选义']];
     return ProductFlow.home({due,avail,quota,today,dailyNew,practice,modes,quizReady:todayLearnedWords().length});
 }
 
@@ -1031,23 +1035,29 @@ function buildQueue(opts = {}) {
 }
 function currentWord() { return session && session.idx < session.words.length ? session.words[session.idx] : null; }
 function startSession(mode, opts) {
+  clearAutoAdvance();
+  if (window.LiquidHarmonyFX?.cancelTransition) window.LiquidHarmonyFX.cancelTransition();
   opts = opts || {};
-  const m = (PRACTICE[mode] || mode === 'mixed') ? mode : (PRACTICE[store.settings.practice] ? store.settings.practice : 'card');
+  const m = (PRACTICE[mode] || mode === 'mixed') ? mode : (PRACTICE[store.settings.practice] ? store.settings.practice : 'smart');
   const words = opts.words || buildQueue(opts);
   if (!words.length) { toast(bookPlanQuota()===0 ? '今天的新词目标已完成，可以等到期再复习，或在首页调整目标（最多 300 个）。' : '暂时没有到期词或可学的新词，去词书广场选一本吧。'); return; }
+  const resolvedTypes = opts.types || (m === 'smart' && typeof StudyMethods !== 'undefined' ? StudyMethods.buildSmartTypes(words) : null);
   session = {
     mode: m, words: words, idx: 0,
     correct: 0, total: 0, newCount: 0, reviewCount: 0,
     revealed: false, answered: false, choice: null, feedback: null, typed: '',
+    hintStep: 0, letterHint: 0, cardGraded: null,
     requeued: Object.create(null), spokeTag: '',
-    types: opts.types || null, memory: opts.memory || null, memoryHint: false
+    types: resolvedTypes, memory: opts.memory || null, memoryHint: false
   };
   ProductFlow.begin();
   go('study');
 }
 
 function pickQuizType() {
-  const bag = ['choice', 'choice', 'cloze', 'spell', 'dictation'];
+  const bag = (typeof StudyMethods !== 'undefined' && StudyMethods.spellingEnabled())
+    ? ['choice', 'reverse', 'cloze', 'spell', 'dictation']
+    : ['choice', 'choice', 'reverse', 'listenChoice'];
   return bag[Math.floor(Math.random() * bag.length)];
 }
 
@@ -1062,7 +1072,7 @@ function startQuiz() {
 function typeOf() {
   if (!session) return 'card';
   if (session.types) return session.types[session.idx] || 'choice';
-  return session.mode==='sprint'?'card':session.mode;
+  return (session.mode==='sprint'||session.mode==='painless'||session.mode==='smart')?'card':session.mode;
 }
 
 function viewStudy() {
@@ -1096,34 +1106,52 @@ function modeBadge(w) {
   return '<span class="badge">' + esc(d ? d.name : '词汇') + '</span>';
 }
 
-function gradeArea(revealed) {
-  if (!revealed) {
-    return '<div class="grade-row"><button class="btn primary wide" data-act="reveal">显示答案<span class="kbd">空格</span></button></div>';
+function gradeArea(revealed, w) {
+  if (revealed && session.cardGraded) {
+    const label = session.cardGraded === 'again'
+      ? '已加入 3 词后再次巩固 · 记住例句后继续'
+      : '已标为模糊 · 强化印象后继续';
+    return '<div class="card-graded-banner">' + label + '</div>' +
+      '<div class="grade-row"><button class="btn primary wide" data-act="next">记住了，下一词<span class="kbd">空格</span></button></div>';
   }
-  return '<div class="grade-row">' +
+  const scaffoldRow = !revealed
+    ? '<div class="scaffold-bar">' +
+        (w && w.e && !(session.hintStep > 0) ? '<button class="btn small ghost" data-act="hint-context">例句提示<span class="kbd">H</span></button>' : '') +
+        '<button class="btn small ghost" data-act="reveal">看完整释义<span class="kbd">空格</span></button>' +
+        (session.memory ? '' : '<button class="btn small ghost" data-act="chop" title="已完全掌握，180天不再出现">斩掉熟词</button>') +
+      '</div>'
+    : '';
+  return scaffoldRow +
+    '<div class="grade-row">' +
       '<button class="btn again" data-act="grade" data-v="again">不认识<span class="kbd">3</span></button>' +
       '<button class="btn hard" data-act="grade" data-v="hard">模糊<span class="kbd">2</span></button>' +
       '<button class="btn good" data-act="grade" data-v="good">认识<span class="kbd">1</span></button>' +
     '</div>' +
-    (session.memory ? '' : '<button class="btn chop" data-act="chop">斩掉这个词 · 之后 180 天不再出现</button>');
+    (revealed && !session.memory ? '<button class="btn chop" data-act="chop">斩掉这个词 · 之后 180 天不再出现</button>' : '');
 }
 
 function cardHtml(w) {
   const st = stOf(w.key);
+  const syllables = typeof StudyMethods !== 'undefined' ? StudyMethods.syllableHtml(w.w) : '';
+  const topBadges = typeof StudyMethods !== 'undefined' ? StudyMethods.studyToolbarBadge(w, 'card') : ('<span class="badge soft">' + esc(stateLabel(st)) + '</span>');
   const revealHtml = session.revealed
     ? '<div class="reveal">' +
         '<div class="meaning"><span class="pos">' + esc(w.pos) + '</span>' + esc(w.m) + '</div>' +
         (w.e ? exampleFull(w) : '<div class="example example-missing">这个词暂无例句，可以自己造一句。</div>') +
         (w.t ? '<div class="example cn">' + esc(w.t) + '</div>' : '') +
       '</div>'
-    : (session.mode==='sprint'?'':exampleFull(w)) + '<div class="hint-line">想好意思了吗？按 <span class="kbd">空格</span> 或点下面按钮看释义</div>';
+    : (session.hintStep > 0 && w.e
+        ? '<div class="context-scaffold"><span class="clue-label">语境提示</span>' + exampleFull(w) + '</div>'
+        : '') +
+      '<div class="hint-line">直接点「认识」一键跳过，或按 <span class="kbd">H</span> 先看例句提示</div>';
 
-  const actions = gradeArea(session.revealed);
+  const actions = gradeArea(session.revealed, w);
 
   return '<div class="word-card">' +
-      '<div class="card-top">' + modeBadge(w) + '<span class="badge soft">' + esc(stateLabel(st)) + '</span></div>' +
+      '<div class="card-top">' + modeBadge(w) + '<div class="card-top-badges">' + topBadges + '</div></div>' +
       '<div class="word-line"><h2 class="word">' + esc(w.w) + '</h2>' +
         '<button class="icon-btn" data-act="speak" data-text="' + esc(w.w) + '" title="发音 (R)">🔊</button></div>' +
+      syllables +
       WordReference.pronunciationHtml(w,true) +
       revealHtml + (session.revealed ? memoryNoteHtml(w) : '') +
     '</div>' + actions;
@@ -1195,6 +1223,9 @@ function maskHint(word) {
 
 function typedHtml(w, dictation, clozeMode) {
   const answered = session.answered;
+  const letterHint = session.letterHint || 0;
+  const slots = typeof StudyMethods !== 'undefined' ? StudyMethods.letterSlotsHtml(w.w, session.typed || '', letterHint, answered) : '';
+  const syllables = (answered || letterHint >= 2) && typeof StudyMethods !== 'undefined' ? StudyMethods.syllableHtml(w.w) : '';
   const prompt = clozeMode
     ? '<div class="cloze-box">' + clozeSentence(w) + '</div>' +
       '<div class="pic-tip">' + esc(w.pos) + ' ' + esc(w.m) + ' · 填单词原形</div>'
@@ -1203,8 +1234,7 @@ function typedHtml(w, dictation, clozeMode) {
           '<button class="icon-btn big" data-act="speak" data-text="' + esc(w.w) + '">🔊 再听一次</button>' +
           ((session.memory || session.memoryFocus) && !answered ? '<div class="muted">先听声音，再独立写出单词</div>' : '<div class="muted">' + esc(w.pos) + ' ' + esc(w.m) + '</div>') +
         '</div>'
-      : '<div class="meaning big"><span class="pos">' + esc(w.pos) + '</span>' + esc(w.m) + '</div>' +
-        (session.memory || session.memoryFocus ? '' : '<div class="hint">' + esc(maskHint(w.w)) + '</div>');
+      : '<div class="meaning big"><span class="pos">' + esc(w.pos) + '</span>' + esc(w.m) + '</div>';
 
   let fb = '';
   if (answered && session.feedback) {
@@ -1219,12 +1249,13 @@ function typedHtml(w, dictation, clozeMode) {
     : (dictation || session.memory || session.memoryFocus ? '' : exampleClue(w));
 
   return '<div class="word-card">' +
-      '<div class="card-top">' + modeBadge(w) + '<span class="badge soft">' + (clozeMode ? '例句填空' : dictation ? '听写' : typeOf()==='cloze' ? '拼写 · 本词暂无填空例句' : '拼写') + '</span></div>' +
-      prompt + clue + (answered ? '<p class="meaning">' + esc(w.w) + ' · ' + esc(w.m) + '</p>' + memoryNoteHtml(w) : '') +
+      '<div class="card-top">' + modeBadge(w) + '<span class="badge soft">' + (clozeMode ? '例句填空' : dictation ? '听写' : typeOf()==='cloze' ? '字母槽拼写' : '字母槽拼写') + '</span></div>' +
+      prompt + slots + syllables + clue + (answered ? '<p class="meaning">' + esc(w.w) + ' · ' + esc(w.m) + '</p>' + memoryNoteHtml(w) : '') +
     '</div>' +
     '<div class="answer-row">' +
       '<input id="answer" class="answer" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"' +
-        ' placeholder="输入英文后按回车" value="' + esc(session.typed || '') + '"' + (answered ? ' disabled' : '') + '>' +
+        ' placeholder="键入英文，字母自动落入上方槽位" value="' + esc(session.typed || '') + '"' + (answered ? ' disabled' : '') + '>' +
+      (!answered ? '<button class="btn ghost" data-act="hint-letter" title="解锁下一字母">提示字母</button>' : '') +
       '<button class="btn primary" data-act="submit"' + (answered ? ' disabled' : '') + '>检查</button>' +
     '</div>' + fb + memoryHintHtml(w) +
     '<div class="btn-row"><button class="btn ' + (answered ? 'primary' : '') + '" data-act="next"' + (answered ? '' : ' disabled') + '>下一个<span class="kbd">回车</span></button></div>';
@@ -1926,12 +1957,21 @@ function applyResult(w, verdict) {
 }
 
 function requeue(w) {
-  if (!session || session.types || session.requeued[w.key]) return;
+  if (!session || session.memory || session.requeued[w.key]) return;
   session.requeued[w.key] = 1;
-  session.words.push(w);
+  // 科学短时记忆回炉：插入当前位置 +3 词处（趁热打铁），而不是丢到队列最后
+  const insertAt = Math.min(session.words.length, session.idx + 3);
+  session.words.splice(insertAt, 0, w);
+  if (session.types) session.types.splice(insertAt, 0, 'choice');
 }
 
-function advance() {
+let autoAdvanceTimer = 0;
+function clearAutoAdvance() {
+  if (autoAdvanceTimer) { clearTimeout(autoAdvanceTimer); autoAdvanceTimer = 0; }
+}
+
+function advanceNow() {
+  clearAutoAdvance();
   if (!session) return;
   stopSpeak();
   session.idx += 1;
@@ -1940,26 +1980,55 @@ function advance() {
   session.choice = null;
   session.feedback = null;
   session.typed = '';
+  session.hintStep = 0;
+  session.letterHint = 0;
+  session.cardGraded = null;
   session.memoryHint = false;
   render();
 }
 
+function advance(immediate) {
+  clearAutoAdvance();
+  if (!session) return;
+  if (!immediate && state.view === 'study' && window.LiquidHarmonyFX?.dissolveAndAdvance) {
+    window.LiquidHarmonyFX.dissolveAndAdvance(advanceNow);
+    return;
+  }
+  advanceNow();
+}
+
 function reveal() {
+  if (window.LiquidHarmonyFX?.transitioning) window.LiquidHarmonyFX.flushTransition();
   if (!session) return;
   session.revealed = true;
   render();
 }
 
 function gradeCard(verdict) {
-  if (!session || !session.revealed) return;
+  if (window.LiquidHarmonyFX?.transitioning) { window.LiquidHarmonyFX.flushTransition(); return; }
+  if (!session) return;
   const w = currentWord();
   if (!w) return;
+  if (session.cardGraded) { advance(); return; }
+  if (!session.revealed) {
+    if (verdict === 'good') {
+      applyResult(w, 'good');
+      advance();
+      return;
+    }
+    session.revealed = true;
+    session.cardGraded = verdict;
+    applyResult(w, verdict);
+    render();
+    return;
+  }
   applyResult(w, verdict);
   advance();
 }
 
 // 「斩」：这个词已经会了，长时间不再出现
 function chopWord() {
+  if (window.LiquidHarmonyFX?.transitioning) { window.LiquidHarmonyFX.flushTransition(); return; }
   const w = currentWord();
   if (!w) return;
   applyResult(w, 'good');
@@ -1974,6 +2043,7 @@ function chopWord() {
 }
 
 function pickChoice(i) {
+  if (window.LiquidHarmonyFX?.transitioning) { window.LiquidHarmonyFX.flushTransition(); return; }
   if (!session || session.answered) return;
   const w = currentWord();
   if (!w) return;
@@ -1988,9 +2058,18 @@ function pickChoice(i) {
   stopSpeak();
   FeedbackSound.play(c.correct ? 'correct' : 'wrong');
   render();
+  if (c.correct && window.LiquidHarmonyFX?.canDissolve?.()) {
+    clearAutoAdvance();
+    const expectedIdx = session.idx;
+    autoAdvanceTimer = setTimeout(() => {
+      autoAdvanceTimer = 0;
+      if (state.view === 'study' && session && session.idx === expectedIdx && session.answered) advance();
+    }, 320);
+  }
 }
 
 function submitTyped() {
+  if (window.LiquidHarmonyFX?.transitioning) { window.LiquidHarmonyFX.flushTransition(); return; }
   if (!session || !currentWord()) return;
   if (session.answered) { advance(); return; }
   const w = currentWord();
@@ -2003,6 +2082,14 @@ function submitTyped() {
   session.feedback = { ok: ok, expected: w.w, typed: typed };
   applyResult(w, ok ? 'good' : 'again');
   render();
+  if (ok && window.LiquidHarmonyFX?.canDissolve?.()) {
+    clearAutoAdvance();
+    const expectedIdx = session.idx;
+    autoAdvanceTimer = setTimeout(() => {
+      autoAdvanceTimer = 0;
+      if (state.view === 'study' && session && session.idx === expectedIdx && session.answered) advance();
+    }, 360);
+  }
 }
 
 /* ---------------- 词库开关 ---------------- */
@@ -2527,18 +2614,44 @@ document.addEventListener('click', function (e) {
   } else if (act === 'start') {
     startSession(el.dataset.mode || store.settings.practice, { dueOnly: el.dataset.due === '1' });
   } else if (act === 'practice') {
-    store.settings.practice = el.dataset.mode;
-    save();
-    render();
+    const nextMode = el.dataset.mode;
+    if (!PRACTICE[nextMode]) return;
+    const prevMode = PRACTICE[store.settings.practice] ? store.settings.practice : 'smart';
+    const changed = prevMode !== nextMode;
+    const hadSession = !!session;
+    const modeMismatch = hadSession && session.mode !== nextMode;
+    store.settings.practice = nextMode;
+    if (changed || modeMismatch) {
+      const hadPending = ProductFlow.resetRound();
+      if (state.view === 'study') state.view = 'home';
+      render();
+      toast(hadPending
+        ? '已切换为「' + PRACTICE[nextMode].title + '」，本轮进度已重置，将从头开始'
+        : '已切换为「' + PRACTICE[nextMode].title + '」模式');
+    } else {
+      save();
+      render();
+    }
   } else if (act === 'quiz') {
     startQuiz();
   } else if (act === 'chop') {
-    if (!session || !session.revealed) { toast('先看答案再斩'); return; }
     chopWord();
   } else if (act === 'reveal') {
     reveal();
+  } else if (act === 'hint-context') {
+    if (session && !session.revealed) { session.hintStep = 1; render(); }
+  } else if (act === 'hint-letter') {
+    const w = currentWord();
+    if (session && w && !session.answered) {
+      const input = $('#answer');
+      if (input) session.typed = input.value;
+      const typedLen = (session.typed || '').length;
+      session.letterHint = Math.min(w.w.length, Math.max(session.letterHint || 0, typedLen) + 1);
+      render();
+      const nextInput = $('#answer');
+      if (nextInput) { nextInput.focus(); nextInput.setSelectionRange(nextInput.value.length, nextInput.value.length); }
+    }
   } else if (act === 'grade') {
-    if (!session || !session.revealed) { toast('先看释义再自评'); return; }
     gradeCard(el.dataset.v);
   } else if (act === 'pick') {
     pickChoice(parseInt(el.dataset.i, 10));
@@ -2736,9 +2849,17 @@ document.addEventListener('change', function (e) {
     save();
     render();
   } else if (set === 'direction') {
-    store.settings.direction = t.value === 'zh2en' ? 'zh2en' : 'en2zh';
-    save();
-    render();
+    const nextDir = t.value === 'zh2en' ? 'zh2en' : 'en2zh';
+    const dirChanged = store.settings.direction !== nextDir;
+    store.settings.direction = nextDir;
+    if (dirChanged && ProductFlow.pending() && ['choice', 'smart'].includes(session?.mode)) {
+      ProductFlow.resetRound();
+      render();
+      toast('已切换选择题方向，本轮进度已重置，将从头开始');
+    } else {
+      save();
+      render();
+    }
   } else if (set === 'localAccent') {
     store.settings.localAccent = t.value==='gb'?'gb':'us';
     stopSpeak();save();
@@ -2804,6 +2925,16 @@ document.addEventListener('input', function (e) {
     return;
   }
 
+  if (t.id === 'answer' && state.view === 'study' && session && !session.answered) {
+    session.typed = t.value;
+    const w = currentWord();
+    const slots = $('#view .letter-slots');
+    if (w && slots && typeof StudyMethods !== 'undefined') {
+      slots.outerHTML = StudyMethods.letterSlotsHtml(w.w, t.value, session.letterHint || 0, false);
+    }
+    return;
+  }
+
   if (t.id !== 'deckSearch') return;
   state.q = t.value;
   const view = $('#view');
@@ -2853,16 +2984,29 @@ document.addEventListener('keydown', function (e) {
   }
   if (e.key === ' ' || e.code === 'Space') {
     e.preventDefault();
-    if (selfRate) { if (!session.revealed) reveal(); else toast('请选择认识、模糊或不认识，记录这次回想'); }
+    if (selfRate) {
+      if (session.cardGraded) advance();
+      else if (!session.revealed) reveal();
+      else toast('请按 1 认识 / 2 模糊 / 3 不认识');
+    }
     else if (session.answered) advance();
     return;
   }
   if (e.key === 'Enter') {
-    if (selfRate) { if (!session.revealed) reveal(); else toast('请选择认识、模糊或不认识，记录这次回想'); }
+    if (selfRate) {
+      if (session.cardGraded) advance();
+      else if (!session.revealed) reveal();
+      else toast('请按 1 认识 / 2 模糊 / 3 不认识');
+    }
     else if (session.answered) advance();
     return;
   }
-  if (selfRate && session.revealed) {
+  if (selfRate && (e.key === 'h' || e.key === 'H') && !session.revealed && w.e && !(session.hintStep > 0)) {
+    session.hintStep = 1;
+    render();
+    return;
+  }
+  if (selfRate && !session.cardGraded) {
     if (e.key === '1') { gradeCard('good'); return; }
     if (e.key === '2') { gradeCard('hard'); return; }
     if (e.key === '3') { gradeCard('again'); return; }
@@ -2879,7 +3023,7 @@ loadStore();
 document.documentElement.classList.toggle('wordisle-night',store.settings.desktopNight===true);
 const networkReady = window.wordIsle.setNetworkEnhanced(store.settings.networkEnhanced===true);
 ProductFlow.restore();
-if (!PRACTICE[store.settings.practice]) store.settings.practice = 'card';
+if (!PRACTICE[store.settings.practice] || store.settings.practice === 'card') store.settings.practice = 'smart';
 applyGlass();
 applyBackground(true);
 render();

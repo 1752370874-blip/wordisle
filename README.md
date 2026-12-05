@@ -10,7 +10,7 @@
 
 ### [⬇ 点击此处下载（官网下载区）](https://1752370874-blip.github.io/wordisle/#download)
 
-[官网](https://1752370874-blip.github.io/wordisle/) · [GitHub Releases](https://github.com/1752370874-blip/wordisle/releases/latest) · [v4.0.0 更新说明](https://github.com/1752370874-blip/wordisle/releases/tag/v4.0.0)
+[官网](https://1752370874-blip.github.io/wordisle/) · [GitHub Releases](https://github.com/1752370874-blip/wordisle/releases/latest) · [v4.0.2 更新说明](https://github.com/1752370874-blip/wordisle/releases/tag/v4.0.2)
 
 </div>
 
@@ -22,9 +22,9 @@
 
 | 文件 | 大小 | 说明 |
 | --- | --- | --- |
-| **[WordIsle-4.0.0-Setup-x64.exe](https://github.com/1752370874-blip/wordisle/releases/latest/download/WordIsle-4.0.0-Setup-x64.exe)** | 450 MB | **推荐**：Windows 安装包，双击按提示安装；升级自动关闭旧进程并保留本机账号与学习记录 |
-| [WordIsle-4.0.0-win-x64.zip](https://github.com/1752370874-blip/wordisle/releases/latest/download/WordIsle-4.0.0-win-x64.zip) | 484 MB | **绿色版**：解压后双击 `WordIsle.exe`，不写安装记录 |
-| **[macOS Apple 芯片版 DMG](https://github.com/1752370874-blip/wordisle/releases/download/v4.0.1-mac/WordIsle-4.0.1-mac-arm64.dmg)** | 见发布页 | 4.0.1，macOS 12 及以上，打开 DMG 后把「词屿」拖到「应用程序」 |
+| **[WordIsle-4.0.2-Setup-x64.exe](https://github.com/1752370874-blip/wordisle/releases/download/v4.0.2/WordIsle-4.0.2-Setup-x64.exe)** | 472 MB | **推荐**：Windows 安装包，双击按提示安装；升级自动关闭旧进程并保留本机账号与学习记录 |
+| [WordIsle-4.0.2-win-x64.zip](https://github.com/1752370874-blip/wordisle/releases/download/v4.0.2/WordIsle-4.0.2-win-x64.zip) | 493 MB | **绿色版**：解压后双击 `WordIsle.exe`，不写安装记录 |
+| **[macOS Apple 芯片版 DMG](https://github.com/1752370874-blip/wordisle/releases/download/v4.0.2/WordIsle-4.0.2-mac-arm64.dmg)** | 见发布页 | 4.0.2，macOS 12 及以上，打开 DMG 后把「词屿」拖到「应用程序」 |
 
 **安装版**：双击安装包 → 选择安装位置（默认 `%LOCALAPPDATA%\Programs\WordIsle`）→ 打开词屿 → 注册本机账号。安装包与绿色版已内置全部词书、全文数据、断句与轻量语音 / 翻译模型，核心功能完全离线。
 
@@ -38,7 +38,7 @@
 
 ### macOS（Apple 芯片）
 
-1. 安装词屿 4.0.1 Mac 版。若已经打开词屿，先退出。
+1. 安装词屿 4.0.2 Mac 版。若已经打开词屿，先退出。
 2. 下载 [Mac 离线增强部署脚本](https://github.com/1752370874-blip/wordisle/releases/download/v4.0.1-mac/WordIsle-Mac-Offline-Deploy.command)。如果下载到了「下载」文件夹，在「终端」执行：
 
    ```bash
@@ -51,15 +51,17 @@
 
 ### Windows
 
-[一键部署脚本](https://github.com/1752370874-blip/wordisle/releases/download/v4.0.0/WordIsle-OneClick-Deploy.cmd)会检查或安装应用，然后下载、校验并解压三个分卷。
+[一键部署脚本](https://github.com/1752370874-blip/wordisle/releases/download/v4.0.2/WordIsle-OneClick-Deploy.cmd)会检查或安装应用，然后下载、校验并解压三个分卷。
 
 手动部署时，把三个分卷放到同一目录，用 [7-Zip](https://www.7-zip.org/) 打开 `.001` 解压。把「词屿离线增强包」与词屿程序文件夹放在同一父目录，再打开词屿。
 
-模型文件：[第 1 卷](https://github.com/1752370874-blip/wordisle/releases/download/v3.9.56-preview/WordIsle-3.9.56-enhance-models.zip.001) · [第 2 卷](https://github.com/1752370874-blip/wordisle/releases/download/v3.9.56-preview/WordIsle-3.9.56-enhance-models.zip.002) · [第 3 卷](https://github.com/1752370874-blip/wordisle/releases/download/v3.9.56-preview/WordIsle-3.9.56-enhance-models.zip.003) · [分卷校验值](SHA256SUMS.txt) · [Mac 下载校验值](https://github.com/1752370874-blip/wordisle/releases/download/v4.0.1-mac/SHA256SUMS-mac.txt)
+模型文件：[第 1 卷](https://github.com/1752370874-blip/wordisle/releases/download/v3.9.56-preview/WordIsle-3.9.56-enhance-models.zip.001) · [第 2 卷](https://github.com/1752370874-blip/wordisle/releases/download/v3.9.56-preview/WordIsle-3.9.56-enhance-models.zip.002) · [第 3 卷](https://github.com/1752370874-blip/wordisle/releases/download/v3.9.56-preview/WordIsle-3.9.56-enhance-models.zip.003) · [分卷校验值](SHA256SUMS.txt) · [v4.0.2 下载校验值](https://github.com/1752370874-blip/wordisle/releases/download/v4.0.2/SHA256SUMS-4.0.2.txt)
 
 ---
 
 ## v4.0 系列更新
+
+**v4.0.2** 更新了 Windows 与 Mac 的琉璃主题、登录界面和四种背词模式。
 
 - **FSRS-4.5 自适应间隔重复**：为每个单词独立维护稳定性与难度，按遗忘曲线动态调度复习（最长 180 天），平滑兼容 3.9.x 历史记录。
 - **本地/API 流式伴学**：Qwen3-4B 与在线 API 均支持逐字流式响应，降低等待感；支持 `WORD_ISLE_GPU=1` 可选硬件加速。
@@ -73,12 +75,12 @@
 ## 功能
 
 - **口语对练与情景练习**：本地英语识别 + 小屿语音回复，支持打断、纠错与场景化表达练习。
-- **词书与间隔复习**：支持 CET-4/6、考研、雅思、托福、GRE 等词书。FSRS 根据每个词的答题表现调整间隔。Mac 版支持逐轮自定义遗忘曲线，修改时可实时看到间隔与累计时间。
+- **词书与间隔复习**：支持 CET-4/6、考研、雅思、托福、GRE 等词书。FSRS 根据每个词的答题表现调整间隔。到期词会进入复习安排。
 - **770,610 条离线词条**：中英互查，常用 65,000 条支持中文反查；音标、词性、释义、例句离线可用。
 - **外刊订阅与全文阅读**：16 个来源频道，150 篇经完整性校验的官方全文，6/12/24 小时自动检查，最多 1500 条公共缓存。
 - **本地 AI 伴学**：小屿讲解、全文翻译与逐段讲解、听力解析；本地推理不外发资料，选 API 模式时才按界面提示发送。
 - **多音源朗读**：单词可试听英 / 美音与 0.5–2.0 倍语速，整句用微软在线神经语音或百度翻译，断网自动回退系统语音；高亮逐词跟随。
-- **五种练法 + 五词闯关**：翻卡、四选一、例句填空、拼写、听写；闯关三步走、错词本专项补练、连续打卡。
+- **四种学习模式**：智能记忆、无痛速刷、选义强化与语境拼写，支持音节提示与可选拼写巩固。
 - **本机账号与加密空间**：等级 / 记录 / 笔记按账号隔离，支持锁定、恢复密钥、加密备份与 JSON 明文导出。
 - **液态玻璃界面**：浅色纸感 + 发丝高光，可关闭动效与大幅插画（安静模式）。
 
@@ -149,14 +151,14 @@ npx electron .
 node desktop/package.mjs
 ```
 
-Apple 芯片版的源码和构建方式见 [macOS 构建说明](https://github.com/1752370874-blip/wordisle/tree/release/macos-offline/desktop/macos-build)。
+Apple 芯片版的源码和构建方式见 [macOS 构建说明](https://github.com/1752370874-blip/wordisle/blob/main/desktop/macos-build/README-mac.md)。
 
 ## 官网
 
 官网是 `site/` 目录下的纯静态页面（`index.html` + `styles.css` + `config.js` + `site.js` + `assets/` + `version.json`），没有构建步骤：
 
 - 线上地址：<https://1752370874-blip.github.io/wordisle/>
-- 下载链接维护在官网发布分支的 config.js。Windows 保持 v4.0.0，Mac 独立发布 v4.0.1-mac。
+- 下载链接维护在官网发布分支的 config.js。Windows 与 Apple 芯片版统一发布在 v4.0.2。
 - 应用的更新提示读取站点根目录的 version.json。
 
 本地预览：`cd site && python -m http.server 8123`，打开 <http://127.0.0.1:8123>。
@@ -197,6 +199,6 @@ Apple 芯片版的源码和构建方式见 [macOS 构建说明](https://github.c
 ## 免责与说明
 
 - **v3.9.56-preview**：使用独立数据目录 `%APPDATA%\WordIsle-Contest-Preview`，默认不与旧的 3.9.x 安装版共用学习记录；需要迁移时用「设置 → 导出学习 JSON」或在注册时勾选迁入旧版本机记录。
-- 可执行文件没有购买 CA 代码签名证书，Windows SmartScreen 可能提示「未知发布者」：点「更多信息 → 仍要运行」即可。
+- Windows 安装包可能显示「未知发布者」，macOS 安装包尚未通过 Apple 公证。
 - 首次打开会加载本地模型权重，需要几秒；五分钟空闲后自动释放内存。
 - 小模型可能产生误译、遗漏与无依据的回答，请结合界面保留的原文核查。

@@ -107,7 +107,7 @@ const OralCoach=(()=>{
   const voices=voiceChoices.map(([id,label])=>'<option value="'+id+'"'+(voiceChoice()===id?' selected':'')+'>'+label+'</option>').join('');
   const speeds=[[0.85,'慢一点'],[1,'正常'],[1.15,'快一点']].map(([value,label])=>'<option value="'+value+'"'+(voiceSpeed()===value?' selected':'')+'>'+label+'</option>').join('');
   const status='<p class="oral-status" role="status">'+esc(notice||(free?'开口说英语，说完稍停，小屿就会接话。':'可以用麦克风练习，也可以直接打字。'))+'</p>';
-  const stage=free?'<div class="oral-call" data-call-state="'+(call?.phase||'idle')+'" data-voice-active="'+(call?.voiceActive===true)+'"><div class="oral-call-person"><img src="assets/wordisle-icon-128.png" alt=""><div><h3>和小屿通话</h3>'+status+'</div><span class="oral-voice-meter" aria-hidden="true"><i></i><i></i><i></i></span></div><div class="oral-call-actions">'+
+  const stage=free?'<div class="oral-call" data-call-state="'+(call?.phase||'idle')+'" data-voice-active="'+(call?.voiceActive===true)+'"><div class="oral-call-person"><img src="assets/wordisle-icon.svg" alt=""><div><h3>词屿语音对练</h3>'+status+'</div><span class="oral-voice-meter" aria-hidden="true"><i></i><i></i><i></i></span></div><div class="oral-call-actions">'+
    (inCall?(call.phase==='speaking'&&!call.muted?'<button type="button" class="btn" data-oral="interrupt">我来说</button>':'')+
     '<button type="button" class="btn" data-oral="mute" aria-pressed="'+call.muted+'"'+(starting?' disabled':'')+'>'+(call.muted?'取消静音':'静音')+'</button><button type="button" class="btn oral-hangup" data-oral="hangup">挂断</button>':
    '<button type="button" class="btn primary" data-oral="call"'+(lockedNow||d.editingLast?' disabled':'')+'>开始通话</button>')+'</div></div>':

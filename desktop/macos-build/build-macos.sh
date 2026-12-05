@@ -1,34 +1,54 @@
 #!/bin/bash
-# 词屿 · macOS 打包（必须在 macOS 上运行）
-# 用法：在「终端」里执行  bash build-macos.sh
-# 产物：dist-mac/词屿-<版本>-arm64.dmg 与 x64.dmg（以及对应 zip）
-set -e
+set -euo pipefail
 cd "$(dirname "$0")"
 
-echo "== 1/4 同步前端、数据与运行时依赖"
-(cd ../installer && node sync.mjs)
-
-echo "== 2/4 组装 macOS app 目录"
-rm -rf app
-mkdir -p app
-cp -R ../installer/app/. app/
-
-echo "== 3/4 安装构建依赖（首次会下载 Electron macOS 二进制）"
-if [ ! -d node_modules ]; then
-  npm install --no-audit --no-fund
+host="$(uname -s):$(uname -m)"
+if [[ "$host" != Darwin:arm64 ]]; then
+  echo "Expected a native Apple silicon Mac, found $host." >&2
+  exit 1
 fi
 
-echo "== 4/4 打包 DMG / ZIP（arm64 + x64）"
-npx electron-builder --mac --x64 --arm64
+version="$(node -p 'require("./package.json").version')"
+electron="$(node -p 'require("./package.json").build.electronVersion')"
+scratch="$(mktemp -d)"
+archive="electron-v$electron-darwin-arm64.zip"
+electron_release="https://github.com/electron/electron/releases/download/v$electron"
+curl --fail --silent --show-error --location --retry 3 "$electron_release/$archive" -o "$scratch/$archive"
+curl --fail --silent --show-error --location --retry 3 "$electron_release/SHASUMS256.txt" -o "$scratch/SHASUMS256.txt"
+(cd "$scratch" && awk -v archive="$archive" '$2 == "*" archive || $2 == archive' SHASUMS256.txt | shasum -a 256 -c)
+ditto -x -k "$scratch/$archive" "$scratch/electron"
 
-echo
-echo "完成："
-ls -lh dist-mac/*.dmg dist-mac/*.zip 2>/dev/null || true
-echo
-echo "如果你想用自己的 Apple Developer ID 签名并公证，请先设置："
-echo "  export CSC_LINK=/path/to/DeveloperID.p12"
-echo "  export CSC_KEY_PASSWORD=你的p12密码"
-echo "  export APPLE_ID=你的AppleID邮箱"
-echo "  export APPLE_APP_SPECIFIC_PASSWORD=App专用密码"
-echo "  export APPLE_TEAM_ID=你的TeamID"
-echo "然后重新执行本脚本；未签名时用户需右键「打开」或在终端执行 xattr -dr com.apple.quarantine /Applications/词屿.app"
+node prepare-macos.mjs
+mkdir -p "$scratch/image" dist-mac
+app="$scratch/image/词屿.app"
+mv "$scratch/electron/Electron.app" "$app"
+plist="$app/Contents/Info.plist"
+plutil -replace CFBundleIdentifier -string com.wordisle.app "$plist"
+plutil -replace CFBundleName -string 词屿 "$plist"
+plutil -replace CFBundleDisplayName -string 词屿 "$plist"
+plutil -replace CFBundleShortVersionString -string "$version" "$plist"
+plutil -replace CFBundleVersion -string "$version" "$plist"
+plutil -replace LSMinimumSystemVersion -string 12.0 "$plist"
+plutil -replace NSMicrophoneUsageDescription -string '词屿在你使用跟读和口语练习时需要麦克风。' "$plist"
+
+iconset="$scratch/WordIsle.iconset"
+mkdir "$iconset"
+for size in 16 32 128 256 512; do
+  cp "../../assets/wordisle-icon-${size}.png" "$iconset/icon_${size}x${size}.png"
+  cp "../../assets/wordisle-icon-$((size * 2)).png" "$iconset/icon_${size}x${size}@2x.png"
+done
+iconutil -c icns -o "$app/Contents/Resources/WordIsle.icns" "$iconset"
+plutil -replace CFBundleIconFile -string WordIsle.icns "$plist"
+
+mkdir -p "$app/Contents/Resources/app"
+ditto stage "$app/Contents/Resources/app"
+mv "$app/Contents/Resources/default_app.asar" "$scratch/default_app.asar"
+node -e 'const {writeFileSync}=require("node:fs");const {version,productName}=require("./package.json");writeFileSync(process.argv[1],JSON.stringify({name:"wordisle-mac",productName,version,main:"main.js"}));' "$app/Contents/Resources/app/package.json"
+
+codesign --force --deep --options runtime --entitlements build-res/entitlements.mac.plist --sign - "$app"
+ln -s /Applications "$scratch/image/Applications"
+hdiutil create -volname "词屿 $version" -srcfolder "$scratch/image" -format UDZO -ov "dist-mac/WordIsle-$version-mac-arm64.dmg"
+
+if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+  bash verify-offline-macos.sh
+fi
