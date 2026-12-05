@@ -175,9 +175,9 @@
   var heroImg = document.getElementById('heroShotImg');
   var heroTitle = document.getElementById('heroWinTitle');
   var HERO_VIEWS = {
-    day: { src: 'assets/home.webp', title: '词屿 WordIsle v4.0 · 晨曦琉璃海岛' },
-    night: { src: 'assets/home-night.webp', title: '词屿 WordIsle v4.0 · 星夜极光暗色模式' },
-    study: { src: 'assets/study-night.webp', title: '词屿 WordIsle v4.0 · 语境唤醒与自然拼读音节' }
+    day: { src: 'assets/home.webp?v=4.0.3', title: '词屿 WordIsle v4.0 · 晨曦琉璃海岛' },
+    night: { src: 'assets/home-night.webp?v=4.0.3', title: '词屿 WordIsle v4.0 · 星夜极光暗色模式' },
+    study: { src: 'assets/study-night.webp?v=4.0.3', title: '词屿 WordIsle v4.0 · 语境唤醒与自然拼读音节' }
   };
   if (heroSwitch && heroImg) {
     var heroPill = heroSwitch.querySelector('.seg-pill');
