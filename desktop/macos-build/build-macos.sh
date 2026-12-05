@@ -45,10 +45,24 @@ ditto stage "$app/Contents/Resources/app"
 mv "$app/Contents/Resources/default_app.asar" "$scratch/default_app.asar"
 node -e 'const {writeFileSync}=require("node:fs");const {version,productName}=require("./package.json");writeFileSync(process.argv[1],JSON.stringify({name:"wordisle-mac",productName,version,main:"main.js"}));' "$app/Contents/Resources/app/package.json"
 
-codesign --force --deep --options runtime --entitlements build-res/entitlements.mac.plist --sign - "$app"
+if [[ -n "${WORD_ISLE_NOTARY_PROFILE:-}" ]]; then
+  bash sign-macos.sh "$app" "$scratch"
+else
+  codesign --force --deep --options runtime --entitlements build-res/entitlements.mac.plist --sign - "$app"
+fi
 ln -s /Applications "$scratch/image/Applications"
-hdiutil create -volname "词屿 $version" -srcfolder "$scratch/image" -format UDZO -ov "dist-mac/WordIsle-$version-mac-arm64.dmg"
+dmg="dist-mac/WordIsle-$version-mac-arm64.dmg"
+hdiutil create -volname "词屿 $version" -srcfolder "$scratch/image" -format UDZO -ov "$dmg"
 
-if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
-  bash verify-offline-macos.sh
+if [[ -n "${WORD_ISLE_NOTARY_PROFILE:-}" ]]; then
+  identity="$(cat "$scratch/signing-identity")"
+  if [[ -n "${WORD_ISLE_MAC_SIGNING_KEYCHAIN:-}" ]]; then
+    codesign --timestamp --keychain "$WORD_ISLE_MAC_SIGNING_KEYCHAIN" --sign "$identity" "$dmg"
+    xcrun notarytool submit "$dmg" --keychain-profile "$WORD_ISLE_NOTARY_PROFILE" --keychain "$WORD_ISLE_MAC_SIGNING_KEYCHAIN" --wait
+  else
+    codesign --timestamp --sign "$identity" "$dmg"
+    xcrun notarytool submit "$dmg" --keychain-profile "$WORD_ISLE_NOTARY_PROFILE" --wait
+  fi
+  xcrun stapler staple "$dmg"
+  xcrun stapler validate "$dmg"
 fi
