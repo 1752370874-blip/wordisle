@@ -4,6 +4,11 @@ on:
   push:
     branches: [release/v4.0.2]
   workflow_dispatch:
+    inputs:
+      notarize:
+        description: Sign with Developer ID and notarize the DMG
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -24,6 +29,32 @@ jobs:
       - name: Validate desktop JavaScript
         run: |
           for file in ./*.js; do node --check "$file" || exit 1; done
+      - name: Configure Apple Developer ID and notarization
+        if: inputs.notarize
+        env:
+          MAC_CERT: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${MAC_CERT:?Configure MAC_CERT_P12_BASE64}" "${MAC_CERT_PASSWORD:?Configure MAC_CERT_PASSWORD}"
+          : "${APPLE_ID:?Configure APPLE_ID}" "${APPLE_TEAM_ID:?Configure APPLE_TEAM_ID}" "${APPLE_APP_PASSWORD:?Configure APPLE_APP_PASSWORD}"
+          cert="$(mktemp)"
+          trap 'rm -f "$cert"' EXIT
+          printf '%s' "$MAC_CERT" | base64 -D > "$cert"
+          keychain="$RUNNER_TEMP/wordisle-signing.keychain-db"
+          password="$(openssl rand -hex 24)"
+          printf '::add-mask::%s\n' "$password"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -t 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$cert" -k "$keychain" -f pkcs12 -P "$MAC_CERT_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain"
+          security list-keychains -d user -s "$keychain" "$HOME/Library/Keychains/login.keychain-db"
+          xcrun notarytool store-credentials wordisle --keychain "$keychain" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD"
+          printf 'WORD_ISLE_MAC_SIGNING_KEYCHAIN=%s\nWORD_ISLE_NOTARY_PROFILE=wordisle\n' "$keychain" >> "$GITHUB_ENV"
       - name: Build Apple silicon DMG
         run: |
           set -o pipefail

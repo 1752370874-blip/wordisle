@@ -14,16 +14,24 @@ cleanup() {
 }
 trap cleanup EXIT
 hdiutil attach -nobrowse -readonly -mountpoint "$mount" "${dmg[0]}"
-app="$mount/词屿.app"
+mkdir "$scratch/Applications"
+app="$scratch/Applications/词屿.app"
+ditto "$mount/词屿.app" "$app"
 executable="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")"
 binary="$app/Contents/MacOS/$executable"
 test "$(lipo -archs "$binary")" = arm64
 test -L "$mount/Applications"
 codesign --verify --deep --strict --verbose=2 "$app"
+if [[ -n "${WORD_ISLE_NOTARY_PROFILE:-}" ]]; then
+  xcrun stapler validate "${dmg[0]}"
+  spctl --assess --type execute --verbose=4 "$app"
+fi
 
 mkdir -p "$scratch/profile" "$scratch/tmp"
-TMPDIR="$scratch/tmp" WORD_ISLE_TEST_DATA="$scratch/profile" "$binary" > "$scratch/electron.log" 2>&1 &
-pid=$!
+launch="$(swift check-app-bundle.swift "$app" "$scratch/profile" "$scratch/tmp")"
+printf '%s\n' "$launch"
+pid="$(printf '%s\n' "$launch" | tail -n 1)"
+[[ "$pid" =~ ^[0-9]+$ ]]
 for attempt in {1..60}; do
   if grep -q 'ready-to-show' "$scratch/tmp/word-isle-desktop.log" 2>/dev/null; then
     cat "$scratch/tmp/word-isle-desktop.log"
@@ -32,6 +40,5 @@ for attempt in {1..60}; do
   if ! kill -0 "$pid" 2>/dev/null; then break; fi
   sleep 1
 done
-cat "$scratch/electron.log"
 cat "$scratch/tmp/word-isle-desktop.log" 2>/dev/null || true
 exit 1
