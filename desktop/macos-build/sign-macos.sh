@@ -14,10 +14,13 @@ if [[ -z "$identity" ]]; then
   exit 1
 fi
 npm install --prefix "$scratch/signing" --no-audit --no-fund --ignore-scripts --save-exact @electron/osx-sign@2.7.2
-node - "$scratch/signing" "$app" "$identity" <<'NODE'
-const { join } = require('node:path');
+node --input-type=module - "$scratch/signing" "$app" "$identity" <<'NODE'
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 const [directory, app, identity] = process.argv.slice(2);
-const { signAsync } = require(join(directory, 'node_modules', '@electron', 'osx-sign'));
+const resolve = createRequire(join(directory, 'package.json')).resolve;
+const { signAsync } = await import(pathToFileURL(resolve('@electron/osx-sign')));
 signAsync({
   app,
   identity,
