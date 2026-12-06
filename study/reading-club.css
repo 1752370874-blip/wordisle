@@ -38,3 +38,5 @@
 .club-list-controls label{display:flex;align-items:center;gap:8px}
 .club-list-controls select{min-height:36px}
 .club-published{display:block;margin-top:5px;font-variant-numeric:tabular-nums}
+.club-mode{display:flex;gap:6px;flex-wrap:wrap}
+.club-article-head [data-reading-action="retry-bilingual"][hidden]{display:none}

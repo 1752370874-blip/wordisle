@@ -2,14 +2,14 @@
 // 主包、绿色版与离线增强包统一由 GitHub Releases 分发，安装包使用明确的版本链接，
 // 以后发新版本时改这里的文件名即可（网站正文里的体积文字同步改一下）。
 window.SITE_CONFIG = {
-  version: '4.0.3',
+  version: '4.0.4',
 
   // Windows 安装包（推荐，GitHub Releases 版本直链）
-  installDownload: 'https://github.com/1752370874-blip/wordisle/releases/download/v4.0.3/WordIsle-4.0.3-Setup-x64.exe',
-  installSize: '450 MB',
+  installDownload: 'https://github.com/1752370874-blip/wordisle/releases/download/v4.0.4/WordIsle-4.0.4-Setup-x64.exe',
+  installSize: '451 MB',
 
   // Windows 绿色版（解压即用）
-  winDownload: 'https://github.com/1752370874-blip/wordisle/releases/download/v4.0.3/WordIsle-4.0.3-win-x64.zip',
+  winDownload: 'https://github.com/1752370874-blip/wordisle/releases/download/v4.0.4/WordIsle-4.0.4-win-x64.zip',
   winSize: '470 MB',
 
   // 可选离线增强包：GitHub 单文件上限 2 GB，按 1.5 GB 分卷上传，需要集齐全部 3 卷（通用模型包沿用 v3.9.56-preview 托管）

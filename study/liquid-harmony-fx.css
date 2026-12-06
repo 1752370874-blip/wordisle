@@ -385,6 +385,7 @@ body.youth .account-badge {
   overflow: hidden;
 }
 
+body.lg .word-card > .lg-specular-layer,
 .lg-specular-layer {
   position: absolute;
   inset: 0;
@@ -398,6 +399,19 @@ body.youth .account-badge {
 
 .lg-specular-layer.is-lit {
   opacity: 1;
+}
+
+body.lg .word-card::after {
+  content: none;
+}
+
+.lg-specular-anchor {
+  position: absolute;
+  width: 0;
+  height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 .lg-specular-orb {

@@ -1684,3 +1684,55 @@ body.has-bg.lg .chip, body.has-bg.lg .stat { background: linear-gradient(180deg,
 .map-result mark { color: inherit; border-radius: 3px; padding: 1px 2px; }
 .map-seen { background: #cde9d6; }
 .map-unseen { background: #ffe1b5; }
+
+/* Review the preceding word without changing the current exercise. */
+.study-head .study-previous,
+.study-previous-row .study-previous {
+  display: inline-flex;
+  align-items: baseline;
+  gap: .45rem;
+  min-width: 0;
+  max-width: 42%;
+}
+.study-previous span { flex-shrink: 0; }
+.study-previous b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.study-previous-row { margin-bottom: .8rem; }
+.study-previous-dialog {
+  box-sizing: border-box;
+  width: min(34rem, calc(100% - 2rem));
+  max-height: min(80dvh, 42rem);
+  overflow: auto;
+  padding: clamp(1rem, 4vw, 1.75rem);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--panel-2);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  overflow-wrap: anywhere;
+}
+.study-previous-dialog::backdrop { background: rgba(22, 29, 52, .38); }
+.study-previous-dialog header,
+.study-previous-wordline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .65rem;
+}
+.study-previous-dialog header { justify-content: space-between; color: var(--ink-soft); }
+.study-previous-dialog h2 {
+  margin: .4rem 0;
+  font: 600 clamp(1.65rem, 6vw, 2.5rem)/1.2 var(--en-serif, Georgia, serif);
+}
+.study-previous-meaning { margin-block: 1rem; font-size: 1.1rem; line-height: 1.7; }
+.study-previous-meaning b, .study-previous-example-zh { color: var(--ink-soft); }
+.study-previous-actions { display: flex; justify-content: flex-end; margin-top: 1.4rem; }
+@media (max-width: 500px) {
+  .study-head:has(.study-previous) { flex-wrap: wrap; row-gap: .4rem; }
+  .study-head .study-previous { flex-basis: 100%; max-width: 100%; align-self: start; justify-content: flex-start; }
+}

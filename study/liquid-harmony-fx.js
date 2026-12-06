@@ -47,9 +47,8 @@ const LiquidHarmonyFX = (() => {
   const TILT_SEL = '.lux-specimen, .word-card';
   const RIPPLE_SEL = '.btn:not(:disabled), .opt:not(:disabled), .method-card, #nav button, .product-practice-grid > button:not(:disabled), .product-tools > div > button, .lux-specimen-next, .lux-specimen-speak, .lux-theme-toggle';
 
-  let litHost = null, litLayer = null, litOrb = null, litRect = null;
-  let targetOrbX = 0, targetOrbY = 0;
-  let curOrbX = 0, curOrbY = 0;
+  let litHost = null, litLayer = null, litOrb = null;
+  let glassPointerX = 0, glassPointerY = 0;
   let tiltHost = null, targetRx = 0, targetRy = 0, curRx = 0, curRy = 0;
   let glassRaf = 0;
 
@@ -62,9 +61,41 @@ const LiquidHarmonyFX = (() => {
       const orb = document.createElement('i');
       orb.className = 'lg-specular-orb';
       layer.appendChild(orb);
+      // The zero-size anchors report the projected corners even while the card tilts.
+      for (const [x, y] of [[0, 0], [100, 0], [100, 100], [0, 100]]) {
+        const anchor = document.createElement('span');
+        anchor.className = 'lg-specular-anchor';
+        anchor.style.left = x + '%';
+        anchor.style.top = y + '%';
+        layer.appendChild(anchor);
+      }
       host.appendChild(layer);
     }
     return { layer, orb: layer.firstElementChild };
+  }
+
+  function positionSpecularOrb() {
+    const [origin, right, opposite, bottom] = Array.from(litLayer.children).slice(1).map(anchor => anchor.getBoundingClientRect());
+    const x = glassPointerX - origin.left;
+    const y = glassPointerY - origin.top;
+    const rx = right.left - origin.left, ry = right.top - origin.top;
+    const bx = bottom.left - origin.left, by = bottom.top - origin.top;
+    const ox = opposite.left - origin.left, oy = opposite.top - origin.top;
+    const cornerDet = (rx - ox) * (by - oy) - (bx - ox) * (ry - oy);
+    if (Math.abs(cornerDet) < 0.001) return;
+
+    // Invert the perspective projection from the layer's unit square to the viewport.
+    const dx = ox - rx - bx, dy = oy - ry - by;
+    const g = (dx * (by - oy) - (bx - ox) * dy) / cornerDet;
+    const h = ((rx - ox) * dy - dx * (ry - oy)) / cornerDet;
+    const a = rx * (1 + g) - x * g, b = bx * (1 + h) - x * h;
+    const c = ry * (1 + g) - y * g, d = by * (1 + h) - y * h;
+    const det = a * d - b * c;
+    if (Math.abs(det) < 0.001) return;
+
+    const localX = (x * d - b * y) / det * litLayer.clientWidth;
+    const localY = (a * y - x * c) / det * litLayer.clientHeight;
+    litOrb.style.transform = `translate3d(${localX.toFixed(2)}px,${localY.toFixed(2)}px,0)`;
   }
 
   function clearTiltImmediate() {
@@ -75,7 +106,7 @@ const LiquidHarmonyFX = (() => {
 
   function clearLit() {
     if (litLayer && litLayer.isConnected) litLayer.classList.remove('is-lit');
-    litHost = null; litLayer = null; litOrb = null; litRect = null;
+    litHost = null; litLayer = null; litOrb = null;
     targetRx = 0; targetRy = 0;
     if (tiltHost) scheduleGlassRaf();
   }
@@ -90,17 +121,7 @@ const LiquidHarmonyFX = (() => {
 
     let keepGoing = false;
 
-    // 1. 丝滑阻尼镜面光斑追踪（纯 GPU translate3d）
-    if (litHost && litHost.isConnected && litOrb && !activeTransition) {
-      curOrbX += (targetOrbX - curOrbX) * 0.24;
-      curOrbY += (targetOrbY - curOrbY) * 0.24;
-      litOrb.style.transform = `translate3d(${curOrbX.toFixed(1)}px,${curOrbY.toFixed(1)}px,0)`;
-      if (Math.abs(targetOrbX - curOrbX) > 0.35 || Math.abs(targetOrbY - curOrbY) > 0.35) {
-        keepGoing = true;
-      }
-    }
-
-    // 2. 琉璃焦点卡片 3D 阻尼微倾（最大 ±2.3deg，优雅克制）
+    // 先更新卡片微倾，再将光斑投影到鼠标当前所在的点。
     if (tiltHost) {
       if (!tiltHost.isConnected || activeTransition || tiltHost.classList.contains('dust-eroding')) {
         clearTiltImmediate();
@@ -119,6 +140,7 @@ const LiquidHarmonyFX = (() => {
       }
     }
 
+    if (litLayer?.isConnected && !activeTransition) positionSpecularOrb();
     if (keepGoing) glassRaf = requestAnimationFrame(stepGlass);
   }
 
@@ -225,14 +247,13 @@ const LiquidHarmonyFX = (() => {
     if (litLayer && litLayer.isConnected) litLayer.classList.remove('is-lit');
 
     litHost = host;
-    litRect = host.getBoundingClientRect();
     const { layer, orb } = ensureSpecularLayer(host);
     litLayer = layer;
     litOrb = orb;
 
-    curOrbX = targetOrbX = e.clientX - litRect.left;
-    curOrbY = targetOrbY = e.clientY - litRect.top;
-    litOrb.style.transform = `translate3d(${curOrbX.toFixed(1)}px,${curOrbY.toFixed(1)}px,0)`;
+    glassPointerX = e.clientX;
+    glassPointerY = e.clientY;
+    positionSpecularOrb();
     litLayer.classList.add('is-lit');
 
     if (host.matches(TILT_SEL)) {
@@ -250,14 +271,16 @@ const LiquidHarmonyFX = (() => {
   document.addEventListener('pointermove', e => {
     if (!litHost || !isEnabled() || activeTransition) return;
     if (!litHost.isConnected) { clearLit(); return; }
-    if (!litRect) litRect = litHost.getBoundingClientRect();
-    targetOrbX = e.clientX - litRect.left;
-    targetOrbY = e.clientY - litRect.top;
-    if (tiltHost === litHost && litRect.width > 40 && litRect.height > 40) {
-      const nx = Math.max(-1, Math.min(1, (targetOrbX / litRect.width - 0.5) * 2));
-      const ny = Math.max(-1, Math.min(1, (targetOrbY / litRect.height - 0.5) * 2));
-      targetRy = nx * 2.2;
-      targetRx = -ny * 2.0;
+    glassPointerX = e.clientX;
+    glassPointerY = e.clientY;
+    if (tiltHost === litHost) {
+      const rect = litHost.getBoundingClientRect();
+      if (rect.width > 40 && rect.height > 40) {
+        const nx = Math.max(-1, Math.min(1, ((glassPointerX - rect.left) / rect.width - 0.5) * 2));
+        const ny = Math.max(-1, Math.min(1, ((glassPointerY - rect.top) / rect.height - 0.5) * 2));
+        targetRy = nx * 2.2;
+        targetRx = -ny * 2.0;
+      }
     }
     scheduleGlassRaf();
   }, { passive: true });
@@ -277,7 +300,7 @@ const LiquidHarmonyFX = (() => {
     spawnLiquidRipple(target, e.clientX, e.clientY);
   }, { passive: true });
 
-  window.addEventListener('scroll', () => { if (litHost && litHost.isConnected) litRect = litHost.getBoundingClientRect(); }, { passive: true });
+  window.addEventListener('scroll', () => { if (litLayer?.isConnected) scheduleGlassRaf(); }, { passive: true, capture: true });
 
   /* ==================== A2. Apple Music 式侧栏液态玻璃：真实二阶物理弹簧引擎 ==================== */
   const NavScrub = (() => {
@@ -1031,7 +1054,7 @@ const LiquidHarmonyFX = (() => {
 
   window.addEventListener('resize', () => {
     if (canvas) resizeCanvas();
-    if (litHost && litHost.isConnected) litRect = litHost.getBoundingClientRect();
+    if (litLayer?.isConnected) scheduleGlassRaf();
   }, { passive: true });
   document.addEventListener('visibilitychange', () => sync());
   reducedMotion.addEventListener('change', () => sync());

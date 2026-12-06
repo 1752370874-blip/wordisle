@@ -1084,17 +1084,59 @@ function typeOf() {
   return (session.mode==='sprint'||session.mode==='painless'||session.mode==='smart')?'card':session.mode;
 }
 
+function lastStudyWord() {
+  return session?.words[session.idx - 1];
+}
+
+function previousWordButton() {
+  const word = lastStudyWord();
+  if (!word) return '';
+  return '<button type="button" class="btn ghost small study-previous" data-act="previous-word" aria-haspopup="dialog">' +
+    '<span>← 上一个词</span><b>' + esc(word.w) + '</b></button>';
+}
+
+function showPreviousWord() {
+  if (state.view !== 'study' || $('#studyPreviousDialog')) return;
+  if (window.LiquidHarmonyFX?.transitioning) window.LiquidHarmonyFX.flushTransition();
+  const word = lastStudyWord();
+  if (!word) return;
+
+  // Keep the active question and answer draft in place while the previous word is open.
+  clearAutoAdvance();
+  stopSpeak();
+  const dialog = document.createElement('dialog');
+  dialog.id = 'studyPreviousDialog';
+  dialog.className = 'study-previous-dialog';
+  dialog.setAttribute('aria-labelledby', 'studyPreviousTitle');
+  dialog.innerHTML =
+    '<header><span>上一个词</span><form method="dialog"><button class="btn ghost small" aria-label="关闭回看">关闭</button></form></header>' +
+    '<div class="study-previous-wordline"><h2 id="studyPreviousTitle" lang="en">' + esc(word.w) + '</h2>' +
+    '<button type="button" class="icon-btn" data-act="speak" data-text="' + esc(word.w) + '" aria-label="朗读上一个词">🔊</button></div>' +
+    WordReference.pronunciationHtml(word, true) +
+    '<p class="study-previous-meaning">' + (word.pos ? '<b>' + esc(word.pos) + '</b> ' : '') + esc(word.m || '暂无释义') + '</p>' +
+    exampleFull(word) + (word.e && word.t ? '<p class="study-previous-example-zh">' + esc(word.t) + '</p>' : '') +
+    '<form method="dialog" class="study-previous-actions"><button class="btn primary small" autofocus>继续学习</button></form>';
+  dialog.addEventListener('close', () => {
+    stopSpeak();
+    dialog.remove();
+    ($('#answer:not(:disabled)') || $('.study-previous'))?.focus({ preventScroll: true });
+  }, { once: true });
+  document.body.appendChild(dialog);
+  dialog.showModal();
+}
+
 function viewStudy() {
   if (!session) {
     return '<section class="panel"><h3>还没有开始</h3><p class="muted">回到今日学习页开始一轮。</p>' +
       '<div class="btn-row" style="margin-top:14px"><button class="btn primary" data-act="goto" data-view="home">回今日学习</button></div></section>';
   }
-  if (session.idx >= session.words.length) return ProductFlow.summary();
+  if (session.idx >= session.words.length) return '<div class="study-previous-row">' + previousWordButton() + '</div>' + ProductFlow.summary();
 
   const w = currentWord();
   const total = session.words.length;
   const pct = Math.round(session.idx / Math.max(1, total) * 100);
   const head = '<div class="study-head">' +
+    previousWordButton() +
     '<div class="bar big"><i style="width:' + pct + '%"></i></div>' +
     '<div class="study-count">' + (session.idx + 1) + ' / ' + total + '</div>' +
     '<button class="btn ghost small" data-act="quit">暂存并离开</button>' +
@@ -2669,6 +2711,8 @@ document.addEventListener('click', function (e) {
     pickChoice(parseInt(el.dataset.i, 10));
   } else if (act === 'submit') {
     submitTyped();
+  } else if (act === 'previous-word') {
+    showPreviousWord();
   } else if (act === 'next') {
     advance();
   } else if (act === 'speak') {
@@ -2968,6 +3012,8 @@ document.addEventListener('input', function (e) {
 });
 
 document.addEventListener('keydown', function (e) {
+  if ($('#studyPreviousDialog')?.open) return;
+  if (e.key !== 'Escape' && e.target.closest?.('.study-previous')) return;
   if (e.key !== 'Escape' && e.target.closest?.('summary')) return;
   if (e.key !== 'Escape' && e.target.closest && e.target.closest('[data-youth-action],[data-youth-mood],[data-memory-action],[data-memory-filter],[data-account-action],[data-product-action],[data-learner-action],[data-guide-action],[data-guide-answer]')) return;
   if (e.key === 'Escape') {
