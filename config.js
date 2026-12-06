@@ -26,9 +26,6 @@ window.SITE_CONFIG = {
   // 备用入口：直链失效时跳 Releases 页面，让用户自己选版本
   winDownloadFallback: 'https://github.com/1752370874-blip/wordisle/releases/latest',
 
-  // Apple 芯片版 DMG
-  macDownload: 'https://github.com/1752370874-blip/wordisle/releases/download/v4.0.2/WordIsle-4.0.2-mac-arm64.dmg',
-
   // GitHub 仓库
   github: 'https://github.com/1752370874-blip/wordisle',
 
