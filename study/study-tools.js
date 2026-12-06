@@ -17,7 +17,7 @@ const StudyTools = (() => {
       (word.e ? '<p class="muted">词库原有例句</p><p lang="en">'+esc(word.e)+'</p><p>'+esc(word.t||'')+'</p>' : '')+
       '<div class="btn-row"><button class="btn small" data-study-tool="loop">循环朗读</button><button class="btn small" data-study-tool="shadow">跟读</button>'+
       '<button class="btn small ghost" data-study-tool="stop">停止朗读</button></div><p id="studyAudioStatus" role="status"></p>'+
-      (word.e||WordReference.senses(word) ? '<div class="btn-row"><button class="btn small" data-study-tool="translate"'+(result?.busy?' disabled':'')+'>翻译例句</button></div>' : '')+
+      (window.wordIsle?.localSource && (word.e||WordReference.senses(word)) ? '<div class="btn-row"><button class="btn small" data-study-tool="translate"'+(result?.busy?' disabled':'')+'>翻译例句</button></div>' : '')+
       (result?.text ? '<p><b>AI 例句译文</b> '+esc(result.text)+'</p>' : '')+'</aside>';
   }
 
@@ -76,13 +76,17 @@ const StudyTools = (() => {
 
   function settingsHtml() {
     const settings=store.settings;
-    return '<section class="panel"><h3>运行模式</h3><div class="form">'+
-      '<label class="field"><span>联网增强</span><input type="checkbox" data-set="networkEnhanced"'+(settings.networkEnhanced?' checked':'')+'></label>'+
-      '<p class="muted">开启后可更新订阅、同步词库和调用自行配置的 API。离线模式内置语音和英译中。</p>'+
-      (settings.networkEnhanced?'<form id="syncVocabulary"><label>HTTPS 词库地址 <input name="address" type="url" required placeholder="https://…/words.json"></label><button class="btn" type="submit">同步词库</button></form>':'')+
+    const network = window.wordIsle?.setNetworkEnhanced
+      ? '<label class="field"><span>联网增强</span><input type="checkbox" data-set="networkEnhanced"'+(settings.networkEnhanced?' checked':'')+'></label>'+
+        '<p class="muted">开启后可更新订阅、同步词库和调用自行配置的 API。离线模式内置语音和英译中。</p>'+
+        (settings.networkEnhanced && window.wordIsle.syncVocabulary
+          ? '<form id="syncVocabulary"><label>HTTPS 词库地址 <input name="address" type="url" required placeholder="https://…/words.json"></label><button class="btn" type="submit">同步词库</button></form>'
+          : '')
+      : '';
+    return '<section class="panel"><h3>'+(webMode?'学习偏好':'运行模式')+'</h3><div class="form">'+network+
       '<label class="field"><span>夜间护眼</span><input type="checkbox" data-set="desktopNight"'+(settings.desktopNight?' checked':'')+'></label>'+
       '<label class="field"><span>连续学习上限（分钟，0 为关闭）</span><input type="number" min="0" max="120" data-set="studyLimit" value="'+(Number(settings.studyLimit)||0)+'"></label>'+
-      '<p class="muted">F11 切换全屏。自动加密备份保存在本机用户目录的 backups 文件夹。</p></div></section>';
+      (webMode?'':'<p class="muted">F11 切换全屏。自动加密备份保存在本机用户目录的 backups 文件夹。</p>')+'</div></section>';
   }
 
   function libraryActions() {
@@ -110,7 +114,7 @@ const StudyTools = (() => {
         addCustomDeck(fields.get('name'),parseDelimited(String(fields.get('words')||'')));
         return;
       }
-      if(syncPending)return;
+      if(syncPending||!window.wordIsle?.syncVocabulary)return;
       syncPending=true;
       const button=event.target.querySelector('button');
       button.disabled=true;
@@ -149,7 +153,7 @@ const StudyTools = (() => {
     const example=word.e||WordReference.senses(word)?.[2];
     if(action==='loop'||action==='shadow'){startSpeech(example||word.w,action);return;}
     if(action==='translate'){
-      if(!example)return;
+      if(!example||!window.wordIsle?.localSource)return;
       refreshed.set(word.key,{busy:true});
       render();
       try{

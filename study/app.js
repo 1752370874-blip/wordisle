@@ -69,6 +69,7 @@ function loadStore() {
   store.privateDrafts = data.privateDrafts && typeof data.privateDrafts === 'object' ? data.privateDrafts : {};
   store.learningSession = data.learningSession || null;
   store.settings = Object.assign({}, DEFAULTS, data.settings || {});
+  if (webMode) store.settings.networkEnhanced = false;
   if (!Array.isArray(store.settings.deckIds)) store.settings.deckIds = [];
   bookPlanMigrateSettings(store.settings, data.settings);
   const bg = store.settings.bg;
@@ -2189,6 +2190,7 @@ function restoreBackup(data) {
   store.examExamplePacks = WordReference.validatePacks(data.examExamplePacks);
   store.reading = WordIsleReading.validate(data.reading);
   store.settings = Object.assign({}, DEFAULTS, data.settings || {});
+  if (webMode) store.settings.networkEnhanced = false;
   if (!Array.isArray(store.settings.deckIds)) store.settings.deckIds = [];
   bookPlanMigrateSettings(store.settings, data.settings);
   session = null;
@@ -2822,6 +2824,10 @@ document.addEventListener('change', function (e) {
   }
   const set = t.dataset.set;
   if (set === 'networkEnhanced') {
+    if (!window.wordIsle?.setNetworkEnhanced) {
+      t.checked = false;
+      return;
+    }
     const enabled=t.checked;
     window.wordIsle.setNetworkEnhanced(enabled).then(result=>{
       if(!result.ok){render();toast(result.error);return;}
