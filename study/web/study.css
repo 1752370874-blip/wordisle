@@ -1,0 +1,56 @@
+.wordisle-web .web-links {
+  display: flex;
+  gap: .8rem;
+  align-items: center;
+  padding: 8px 12px;
+  font-size: 12px;
+}
+
+.wordisle-web .web-links a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.wordisle-web #web-storage-notice {
+  margin: 0 0 1rem;
+  padding: .75rem 1rem;
+  border: 1px solid currentColor;
+  border-radius: 12px;
+}
+
+.wordisle-web [data-product-action="word-help"],
+.wordisle-web [data-reading-action="explain"],
+.wordisle-web [data-reading-action="download-bodies"],
+.wordisle-web [data-reading-tab="external"],
+.wordisle-web .product-tool-guide {
+  display: none !important;
+}
+
+.wordisle-web .web-review figure {
+  margin: 1rem 0 0;
+}
+
+.wordisle-web .web-review input[type="range"] {
+  display: block;
+  width: min(100%, 24rem);
+  margin-block: .6rem;
+}
+
+.wordisle-web .web-review canvas {
+  display: block;
+  width: 100%;
+  max-width: 600px;
+  height: auto;
+}
+
+.wordisle-web .web-review figcaption {
+  margin-top: .5rem;
+  color: var(--muted);
+  font-size: .85rem;
+}
+
+@media (max-width: 900px) {
+  .wordisle-web .web-links { padding: 6px 12px; }
+  .wordisle-web #nav > button { flex: 0 0 auto; }
+}

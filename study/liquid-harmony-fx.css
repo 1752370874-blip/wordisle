@@ -1,0 +1,645 @@
+/* ==========================================================================
+   词屿 WordIsle · Apple Liquid Glass 高级液态玻璃动效 × 尘土消散层
+   核心设计：
+   - 标志性苹果液态玻璃光学：双层高光倒角 + 虹彩折射底边 + 实时镜面光斑追踪
+   - 满帧 GPU 工程：光斑、涟漪、扫光、弹性胶囊、微倾浮雕 100% 走 GPU transform/opacity
+   - 零逐帧 radial-gradient 重绘 / 零空转 RAF / 局部焦点真毛玻璃（满帧不卡顿）
+   ========================================================================== */
+
+.harmony-particle-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 40;
+  display: none;
+}
+
+.harmony-particle-canvas.is-running {
+  display: block;
+}
+
+/* ---------------- 1. Apple Liquid Glass 双层光学倒角与虹彩折射边缘 ---------------- */
+body.youth .rail {
+  box-shadow:
+    0 16px 42px rgba(62, 76, 158, 0.09),
+    0 2px 6px rgba(62, 76, 158, 0.04),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
+    inset 1.5px 0 0 rgba(255, 255, 255, 0.78),
+    inset 0 -1.5px 0 rgba(108, 142, 255, 0.22),
+    inset -1px 0 0 rgba(76, 214, 200, 0.16);
+}
+
+body.youth .panel,
+body.youth .product-overview,
+body.youth .product-practice-grid > button,
+body.youth .product-tools > div > button,
+body.youth .book-card,
+body.youth .club-card {
+  box-shadow:
+    0 2px 6px rgba(68, 82, 162, 0.035),
+    0 12px 30px rgba(68, 82, 162, 0.06),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
+    inset 1px 0 0 rgba(255, 255, 255, 0.65),
+    inset 0 -1.5px 0 rgba(114, 144, 250, 0.14);
+}
+
+body.youth .word-card,
+body.youth.motion-ui .word-card {
+  box-shadow:
+    0 20px 52px rgba(66, 78, 154, 0.11),
+    0 3px 10px rgba(66, 78, 154, 0.05),
+    inset 0 2px 0 rgba(255, 255, 255, 0.99),
+    inset 1.5px 0 0 rgba(255, 255, 255, 0.8),
+    inset 0 -2px 0 rgba(110, 146, 255, 0.2),
+    inset -1.5px 0 0 rgba(74, 214, 200, 0.16) !important;
+}
+
+.wordisle-night body.youth .rail {
+  box-shadow:
+    0 18px 46px rgba(4, 8, 28, 0.48),
+    inset 0 1.5px 0 rgba(214, 226, 255, 0.24),
+    inset 1px 0 0 rgba(214, 226, 255, 0.14),
+    inset 0 -1.5px 0 rgba(110, 144, 255, 0.22),
+    inset -1px 0 0 rgba(88, 224, 208, 0.14);
+}
+
+.wordisle-night body.youth .word-card,
+.wordisle-night body.youth.motion-ui .word-card {
+  box-shadow:
+    0 24px 60px rgba(4, 8, 28, 0.54),
+    inset 0 1.5px 0 rgba(220, 232, 255, 0.26),
+    inset 1px 0 0 rgba(220, 232, 255, 0.14),
+    inset 0 -1.5px 0 rgba(120, 152, 255, 0.24),
+    inset -1px 0 0 rgba(86, 226, 208, 0.16) !important;
+}
+
+/* ---------------- 2. Apple 液态水银玻璃胶囊 (侧栏 / 分段 / 模式卡片) ---------------- */
+.motion-nav-pill,
+.motion-seg-pill {
+  overflow: hidden;
+  will-change: transform;
+}
+
+.motion-nav-pill {
+  background: linear-gradient(
+    142deg,
+    rgba(255, 255, 255, 0.90) 0%,
+    rgba(232, 240, 255, 0.78) 50%,
+    rgba(228, 248, 250, 0.76) 100%
+  ) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  backdrop-filter: blur(12px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.96) !important;
+  box-shadow:
+    0 7px 20px rgba(78, 98, 242, 0.16),
+    0 2px 5px rgba(78, 98, 242, 0.08),
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    inset 1px 0 0 rgba(255, 255, 255, 0.8),
+    inset 0 -2px 6px rgba(96, 126, 250, 0.16) !important;
+  transition: box-shadow .22s cubic-bezier(.22, 1, .36, 1), background .22s ease, border-color .22s ease;
+}
+
+/* 确保侧栏激活按钮在液态胶囊就绪后不叠盖静态背景（日夜双主题均生效） */
+body.youth.motion-ui .nav.motion-ready button.on,
+.wordisle-night body.youth.motion-ui .nav.motion-ready button.on,
+.wordisle-night body.youth .nav.lg-scrubbing button {
+  background: transparent !important;
+  border-color: transparent !important;
+}
+
+/* 左侧栏支持 Apple Music 式长按上下拖动液态玻璃透镜 */
+body.youth .nav button {
+  user-select: none;
+  -webkit-user-drag: none;
+  touch-action: none;
+}
+
+body.youth .nav.lg-scrubbing {
+  cursor: grabbing;
+}
+
+body.youth .nav.lg-scrubbing button {
+  cursor: grabbing;
+  background: transparent !important;
+}
+
+/* 液态透镜激活态：晶莹通透放大水滴 + 强烈高光棱边 + 悬浮阴影 */
+.motion-nav-pill.is-scrubbing {
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.62) 0%,
+    rgba(226, 238, 255, 0.42) 48%,
+    rgba(216, 248, 246, 0.46) 100%
+  ) !important;
+  -webkit-backdrop-filter: blur(9px) saturate(195%) brightness(1.06);
+  backdrop-filter: blur(9px) saturate(195%) brightness(1.06);
+  border: 1.5px solid rgba(255, 255, 255, 0.98) !important;
+  border-radius: 18px !important;
+  box-shadow:
+    0 16px 34px rgba(68, 88, 226, 0.24),
+    0 4px 12px rgba(68, 88, 226, 0.12),
+    inset 0 2px 0 rgba(255, 255, 255, 1),
+    inset 1.5px 0 3px rgba(108, 228, 218, 0.34),
+    inset -1.5px 0 3px rgba(154, 132, 255, 0.30),
+    inset 0 -2.5px 7px rgba(90, 122, 255, 0.28) !important;
+}
+
+/* 浮于文字之上的透明液态玻璃表层高光环（文字保持清晰，视觉如被包裹在3D水滴玻璃中） */
+.motion-nav-pill-rim {
+  display: block;
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  pointer-events: none;
+  transform-origin: 0 0;
+  box-sizing: border-box;
+  border-radius: 18px;
+  opacity: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.50) 0%,
+    rgba(255, 255, 255, 0.08) 38%,
+    rgba(255, 255, 255, 0) 68%,
+    rgba(130, 178, 255, 0.16) 100%
+  );
+  border: 1.5px solid rgba(255, 255, 255, 0.92);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.96),
+    inset 0 -1.5px 2px rgba(96, 138, 255, 0.28);
+  transition: opacity .16s ease;
+  will-change: transform, opacity;
+}
+
+.motion-nav-pill-rim.is-scrubbing {
+  opacity: 1;
+}
+
+/* 透镜掠过导航项时的折射微放大与相邻项水波联动 */
+body.youth.motion-ui .nav.lg-scrubbing button {
+  transition: transform .26s cubic-bezier(.22, 1.38, .36, 1), color .14s ease, opacity .16s ease;
+  opacity: 0.68;
+}
+
+body.youth.motion-ui .nav.lg-scrubbing button.lg-scrub-near {
+  opacity: 0.86;
+  transform: translate3d(1.8px, var(--lg-nudge, 0px), 0) scale(1.018) !important;
+}
+
+body.youth.motion-ui .nav.lg-scrubbing button.lg-scrub-hover {
+  opacity: 1;
+  color: var(--iris-700) !important;
+  font-weight: 700;
+  transform: translate3d(4.5px, 0, 0) scale(1.062) !important;
+}
+
+body.youth.motion-ui .nav.lg-scrubbing button.lg-scrub-hover .youth-nav-icon {
+  color: var(--iris-600) !important;
+  transform: scale(1.14);
+  transition: transform .24s cubic-bezier(.22, 1.45, .36, 1), color .14s ease;
+}
+
+/* 按钮与选项卡片的真实弹性按压回弹 */
+body.youth .btn,
+body.youth .opt,
+body.youth .method-card,
+body.youth .product-practice-grid > button,
+body.youth .product-tools > div > button,
+body.youth .lux-theme-toggle,
+body.youth .youth-quiet-toggle,
+body.youth .account-badge {
+  transition:
+    transform .38s cubic-bezier(.22, 1.42, .36, 1),
+    box-shadow .24s ease,
+    border-color .18s ease,
+    background-color .18s ease;
+}
+
+.wordisle-night .motion-nav-pill.is-scrubbing {
+  background: linear-gradient(
+    155deg,
+    rgba(164, 184, 255, 0.34) 0%,
+    rgba(142, 114, 255, 0.24) 50%,
+    rgba(72, 224, 210, 0.24) 100%
+  ) !important;
+  border: 1.5px solid rgba(226, 236, 255, 0.56) !important;
+  box-shadow:
+    0 18px 38px rgba(6, 10, 42, 0.62),
+    0 4px 12px rgba(84, 106, 255, 0.24),
+    inset 0 2px 0 rgba(255, 255, 255, 0.48),
+    inset 1.5px 0 3px rgba(102, 236, 222, 0.32),
+    inset 0 -2px 7px rgba(132, 152, 255, 0.34) !important;
+}
+
+.wordisle-night .motion-nav-pill-rim {
+  background: linear-gradient(
+    180deg,
+    rgba(232, 240, 255, 0.28) 0%,
+    rgba(232, 240, 255, 0.04) 40%,
+    transparent 70%,
+    rgba(104, 232, 218, 0.14) 100%
+  );
+  border-color: rgba(224, 236, 255, 0.46);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -1.5px 2px rgba(108, 224, 214, 0.24);
+}
+
+.wordisle-night body.youth.motion-ui .nav.lg-scrubbing button.lg-scrub-hover {
+  color: #FFFFFF !important;
+}
+
+.wordisle-night body.youth.motion-ui .nav.lg-scrubbing button.lg-scrub-hover .youth-nav-icon {
+  color: #A6BCFF !important;
+}
+
+.motion-seg-pill {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(236, 242, 255, 0.9) 62%,
+    rgba(234, 250, 248, 0.88) 100%
+  ) !important;
+  border: 1px solid rgba(255, 255, 255, 0.98) !important;
+  box-shadow:
+    0 5px 14px rgba(78, 98, 242, 0.13),
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    inset 0 -1.5px 4px rgba(102, 126, 250, 0.14) !important;
+}
+
+/* 首页 4 模式卡片容器的液态玻璃滑动选框 */
+.method-grid {
+  position: relative;
+}
+
+.method-grid > .method-card {
+  position: relative;
+  z-index: 1;
+}
+
+.method-grid > .motion-seg-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 16px;
+  pointer-events: none;
+  z-index: 0;
+  background: linear-gradient(
+    146deg,
+    rgba(236, 241, 255, 0.96) 0%,
+    rgba(244, 238, 255, 0.94) 55%,
+    rgba(232, 250, 246, 0.94) 100%
+  ) !important;
+  border: 1.5px solid rgba(84, 104, 247, 0.72) !important;
+  box-shadow:
+    0 12px 28px rgba(84, 104, 247, 0.16),
+    0 2px 8px rgba(84, 104, 247, 0.08),
+    inset 0 2px 0 rgba(255, 255, 255, 1),
+    inset 0 -2px 8px rgba(104, 134, 252, 0.14) !important;
+}
+
+.method-grid.motion-ready > .method-card.on {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+/* 胶囊液态流光扫射 (纯 GPU transform) */
+.motion-nav-pill::after,
+.motion-seg-pill::after {
+  content: "";
+  position: absolute;
+  top: -35%;
+  bottom: -35%;
+  left: 0;
+  width: 58%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.88),
+    rgba(176, 224, 255, 0.52),
+    rgba(210, 192, 255, 0.34),
+    transparent
+  );
+  transform: translate3d(-165%, 0, 0) skewX(-24deg);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.motion-nav-pill.lg-sweep::after,
+.motion-seg-pill.lg-sweep::after {
+  animation: lg-lens-glint .52s cubic-bezier(.22, 1, .36, 1);
+}
+
+@keyframes lg-lens-glint {
+  0% { transform: translate3d(-155%, 0, 0) skewX(-24deg); opacity: 0; }
+  28% { opacity: 1; }
+  100% { transform: translate3d(270%, 0, 0) skewX(-24deg); opacity: 0; }
+}
+
+.wordisle-night .motion-nav-pill {
+  background: linear-gradient(
+    145deg,
+    rgba(130, 152, 255, 0.34) 0%,
+    rgba(164, 124, 255, 0.24) 52%,
+    rgba(72, 214, 200, 0.22) 100%
+  ) !important;
+  border: 1px solid rgba(208, 220, 255, 0.38) !important;
+  box-shadow:
+    0 8px 22px rgba(10, 14, 48, 0.45),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.3),
+    inset 0 -1.5px 6px rgba(108, 224, 212, 0.16) !important;
+}
+
+.wordisle-night .motion-seg-pill {
+  background: linear-gradient(
+    145deg,
+    rgba(128, 148, 255, 0.3) 0%,
+    rgba(156, 120, 255, 0.22) 100%
+  ) !important;
+  border-color: rgba(196, 210, 255, 0.34) !important;
+  box-shadow:
+    0 6px 18px rgba(10, 14, 44, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.26) !important;
+}
+
+.wordisle-night .method-grid > .motion-seg-pill {
+  background: linear-gradient(
+    146deg,
+    rgba(104, 126, 255, 0.26) 0%,
+    rgba(146, 110, 255, 0.22) 55%,
+    rgba(64, 204, 192, 0.18) 100%
+  ) !important;
+  border: 1.5px solid rgba(154, 174, 255, 0.72) !important;
+  box-shadow:
+    0 12px 30px rgba(14, 18, 52, 0.5),
+    inset 0 1.5px 0 rgba(230, 238, 255, 0.26),
+    inset 0 -2px 8px rgba(84, 222, 208, 0.16) !important;
+}
+
+/* ---------------- 3. 实时镜面光斑追踪层 (预绘纹理 + 纯 GPU translate3d) ---------------- */
+.lg-interactive-host {
+  position: relative;
+  overflow: hidden;
+}
+
+.lg-specular-layer {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 3;
+  opacity: 0;
+  transition: opacity .26s cubic-bezier(.22, 1, .36, 1);
+}
+
+.lg-specular-layer.is-lit {
+  opacity: 1;
+}
+
+.lg-specular-orb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 280px;
+  height: 280px;
+  margin-left: -140px;
+  margin-top: -140px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.62) 0%,
+    rgba(222, 236, 255, 0.30) 28%,
+    rgba(162, 230, 232, 0.12) 52%,
+    rgba(255, 255, 255, 0) 72%
+  );
+  will-change: transform;
+  pointer-events: none;
+}
+
+.wordisle-night .lg-specular-orb {
+  background: radial-gradient(
+    circle,
+    rgba(224, 236, 255, 0.26) 0%,
+    rgba(154, 178, 255, 0.14) 32%,
+    rgba(96, 232, 218, 0.08) 56%,
+    rgba(255, 255, 255, 0) 74%
+  );
+}
+
+/* 主按钮上的镜面高光更晶莹清透 */
+.btn.primary > .lg-specular-layer .lg-specular-orb {
+  width: 210px;
+  height: 210px;
+  margin-left: -105px;
+  margin-top: -105px;
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.48) 0%,
+    rgba(218, 238, 255, 0.22) 36%,
+    rgba(255, 255, 255, 0) 72%
+  );
+}
+
+/* ---------------- 4. 液态玻璃水滴折射涟漪 & 棱镜扫光 ---------------- */
+.lg-ripple {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  margin-left: -12px;
+  margin-top: -12px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 4;
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(164, 192, 255, 0.32) 48%,
+    rgba(116, 224, 218, 0.12) 72%,
+    transparent 100%
+  );
+  box-shadow: inset 0 0 0 1.2px rgba(255, 255, 255, 0.75);
+  will-change: transform, opacity;
+}
+
+.wordisle-night .lg-ripple {
+  background: radial-gradient(
+    circle,
+    rgba(226, 236, 255, 0.44) 0%,
+    rgba(146, 174, 255, 0.24) 48%,
+    rgba(98, 234, 218, 0.12) 74%,
+    transparent 100%
+  );
+  box-shadow: inset 0 0 0 1.2px rgba(220, 234, 255, 0.42);
+}
+
+.lg-glint-sweep {
+  position: absolute;
+  top: -30%;
+  bottom: -30%;
+  left: 0;
+  width: 46%;
+  pointer-events: none;
+  z-index: 5;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.18) 25%,
+    rgba(255, 255, 255, 0.78) 50%,
+    rgba(166, 224, 255, 0.34) 68%,
+    transparent 100%
+  );
+  will-change: transform, opacity;
+}
+
+.wordisle-night .lg-glint-sweep {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(182, 204, 255, 0.12) 26%,
+    rgba(232, 240, 255, 0.34) 50%,
+    rgba(112, 234, 220, 0.20) 68%,
+    transparent 100%
+  );
+}
+
+/* 切换大视图时的一道极轻液态折射光幕 (纯 GPU transform + opacity，零 backdrop-filter) */
+.lg-stage-wave {
+  position: fixed;
+  pointer-events: none;
+  z-index: 35;
+  border-radius: 26px;
+  background: linear-gradient(
+    132deg,
+    rgba(255, 255, 255, 0.52) 0%,
+    rgba(188, 212, 255, 0.20) 42%,
+    rgba(136, 230, 222, 0.16) 76%,
+    rgba(255, 255, 255, 0.34) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.92);
+  will-change: transform, opacity;
+}
+
+.wordisle-night .lg-stage-wave {
+  background: linear-gradient(
+    132deg,
+    rgba(186, 206, 255, 0.20) 0%,
+    rgba(148, 130, 255, 0.14) 48%,
+    rgba(88, 226, 212, 0.12) 82%,
+    rgba(216, 228, 255, 0.16) 100%
+  );
+  border-color: rgba(206, 220, 255, 0.28);
+}
+
+/* ---------------- 5. 水晶词签静态光泽 + 悬浮微倾浮雕 ---------------- */
+.lux-specimen {
+  position: relative;
+  overflow: hidden;
+  transform-style: preserve-3d;
+  transition: box-shadow .26s cubic-bezier(.22, 1, .36, 1), border-color .24s ease;
+}
+
+.lux-specimen::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    132deg,
+    rgba(255, 255, 255, 0.56) 0%,
+    rgba(255, 255, 255, 0) 38%,
+    rgba(130, 152, 255, 0.07) 76%,
+    rgba(88, 218, 204, 0.13) 100%
+  );
+  z-index: 0;
+}
+
+.lux-specimen > *:not(.lg-specular-layer):not(.lg-glint-sweep):not(.lg-ripple) {
+  position: relative;
+  z-index: 1;
+}
+
+.wordisle-night .lux-specimen::before {
+  background: linear-gradient(
+    132deg,
+    rgba(216, 228, 255, 0.18) 0%,
+    rgba(216, 228, 255, 0) 40%,
+    rgba(130, 152, 255, 0.08) 76%,
+    rgba(88, 218, 204, 0.12) 100%
+  );
+}
+
+/* ---------------- 6. Apple 弹簧轻压反馈 (纯 GPU transform) ---------------- */
+body.youth .btn,
+body.youth .opt,
+body.youth .method-card,
+body.youth .product-practice-grid > button,
+body.youth .product-tools > div > button,
+body.youth .lux-theme-toggle,
+body.youth .youth-quiet-toggle,
+body.youth .account-badge {
+  position: relative;
+  overflow: hidden;
+}
+
+body.youth .btn:active:not(:disabled),
+body.youth .opt:active:not(:disabled),
+body.youth .method-card:active,
+body.youth .lux-theme-toggle:active,
+body.youth .youth-quiet-toggle:active,
+body.youth .account-badge:active {
+  transform: scale(0.945, 0.968) !important;
+  transition-duration: 70ms !important;
+  transition-timing-function: cubic-bezier(.2, .8, .2, 1) !important;
+}
+
+/* ---------------- 7. 题目与选项化尘消散（动画期间暂休模糊保满帧） ---------------- */
+.dust-eroding {
+  pointer-events: none !important;
+  user-select: none !important;
+  will-change: transform, opacity;
+}
+
+.dust-eroding,
+.dust-eroding .word-card,
+.dust-eroding .panel {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* 静谧模式或关闭轻互动效时同步释放全部毛玻璃模糊与动效 */
+body.youth-quiet .rail,
+body.youth-quiet .lux-specimen,
+body.youth-quiet .word-card,
+body.youth-quiet .club-featured,
+body.youth-quiet .dict-pop,
+body.youth-quiet .motion-nav-pill,
+body.motion-off .rail,
+body.motion-off .lux-specimen,
+body.motion-off .word-card,
+body.motion-off .club-featured,
+body.motion-off .dict-pop,
+body.motion-off .motion-nav-pill {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+body.youth-quiet .lg-specular-layer,
+body.motion-off .lg-specular-layer {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .harmony-particle-canvas,
+  .lg-specular-layer,
+  .lg-stage-wave,
+  .lg-glint-sweep,
+  .lg-ripple {
+    display: none !important;
+  }
+}
