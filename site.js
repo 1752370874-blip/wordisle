@@ -18,6 +18,7 @@
   function urlFor(key) {
     if (key === 'install') return cfg.installDownload || '';
     if (key === 'win') return cfg.winDownload || '';
+    if (key === 'android') return cfg.androidDownload || '';
     if (key === 'repo') return cfg.github || '';
     return '';
   }
@@ -38,6 +39,7 @@
       if (u) {
         if (key === 'install') showTip('正在从 GitHub Releases 下载安装包（约 ' + (cfg.installSize || '450 MB') + '）…');
         if (key === 'win') showTip('正在从 GitHub Releases 下载绿色版（约 ' + (cfg.winSize || '484 MB') + '）…');
+        if (key === 'android') showTip('正在从 GitHub Releases 下载 Android 安装包 APK（约 ' + (cfg.androidSize || '40.4 MB') + '）…');
         return;
       }
       e.preventDefault();
@@ -52,6 +54,9 @@
   });
   document.querySelectorAll('[data-win-size]').forEach(function (el) {
     if (cfg.winSize) el.textContent = cfg.winSize;
+  });
+  document.querySelectorAll('[data-android-size]').forEach(function (el) {
+    if (cfg.androidSize) el.textContent = cfg.androidSize;
   });
 
   if (cfg.enhance && Array.isArray(cfg.enhance.parts)) {

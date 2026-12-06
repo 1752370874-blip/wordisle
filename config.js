@@ -26,6 +26,11 @@ window.SITE_CONFIG = {
   // 备用入口：直链失效时跳 Releases 页面，让用户自己选版本
   winDownloadFallback: 'https://github.com/1752370874-blip/wordisle/releases/latest',
 
+  // Android 原生客户端 APK（Kotlin + Jetpack Compose，支持局域网 TLS 加密互传）
+  androidDownload: 'https://github.com/1752370874-blip/wordisle/releases/download/v4.0.2/WordIsle-v4.0.0-android.apk',
+  androidSize: '40.4 MB',
+  androidRepo: 'https://github.com/1752370874-blip/wordisle-android',
+
   // GitHub 仓库
   github: 'https://github.com/1752370874-blip/wordisle',
 
